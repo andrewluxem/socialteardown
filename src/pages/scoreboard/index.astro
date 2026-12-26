@@ -1,0 +1,40 @@
+---
+import Base from '../../layouts/Base.astro';
+import BoardBanner from '../../components/BoardBanner.astro';
+import NoBoards from '../../components/NoBoards.astro';
+import { TOTAL_MAX } from '../../config/rubric';
+import { getBoards, isDraftBoard } from '../../lib/boards';
+import { formatLong } from '../../lib/dates';
+import { average, bestAndWorst, total } from '../../lib/scoring';
+
+const boards = await getBoards();
+---
+<Base title="All boards" description="Every daily board of retail brands' social posts, newest first." noindex={isDraftBoard() || boards.length === 0}>
+  <BoardBanner slot="banner" />
+  <p class="eyebrow">Archive</p>
+  <h1 class="display" style="margin-top: 12px;">All boards</h1>
+  {boards.length === 0 ? <NoBoards /> : (
+    <ul class="days section">
+      {boards.map((b) => {
+        const best = bestAndWorst(b.posts).best;
+        return (
+          <li>
+            <a href={`/scoreboard/${b.date}/`}>{formatLong(b.date)}</a>
+            <span>{b.posts.length} {b.posts.length === 1 ? 'post' : 'posts'}, average <span class="num">{average(b.posts.map(total)).toFixed(1)}/{TOTAL_MAX}</span></span>
+            <span class="muted">{best && `Highest: ${best.post.brand}, ${best.total}`}</span>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+</Base>
+<style>
+  .days { list-style: none; padding: 0; background: var(--surface); border: 1px solid var(--rule); }
+  .days li { position: relative; display: grid; grid-template-columns: 1.2fr 1.6fr 1.6fr; gap: 2px 24px; align-items: center; padding: 14px 16px; min-height: 56px; }
+  .days li + li { border-top: 1px solid var(--rule-2); }
+  .days li:hover { background: var(--ground); }
+  .days a { font-weight: 600; text-decoration: none; }
+  .days li:hover a { text-decoration: underline; }
+  .days a::after { content: ''; position: absolute; inset: 0; }
+  @media (max-width: 700px) { .days li { grid-template-columns: 1fr; } }
+</style>

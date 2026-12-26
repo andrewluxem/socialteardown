@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
 import { SITE, SITE_HOST } from '../src/config/site.ts';
+import { boardSource, REAL_BOARDS, SAMPLE_BOARDS } from '../src/lib/board-source.ts';
 import {
   checkAndrewAnywhere,
   checkAndrewMarkers,
@@ -13,13 +14,13 @@ import {
   checkFooterContact,
   checkOgImages,
   checkPlaceholders,
-  senderCopyBrackets,
   checkPrivacyPage,
   checkRobots,
   checkScriptHosts,
   checkSignupEndpoint,
   checkTodos,
   cspFromVercelJson,
+  quotedBrackets,
   type Failure,
   type Page,
   type TextFile,
@@ -46,8 +47,10 @@ const srcFiles: TextFile[] = walk(join(ROOT, 'src'))
 // Every file under src/, whatever its extension, for the "[ANDREW" sweep.
 const allSrcFiles: TextFile[] = walk(join(ROOT, 'src')).map((f) => ({ path: relative(ROOT, f), text: readFileSync(f, 'utf8') }));
 const contentFiles = srcFiles.filter((f) => f.path.startsWith('src/content/'));
-const boards = contentFiles
-  .filter((f) => f.path.startsWith('src/content/scoreboard/') && f.path.endsWith('.md'))
+const boardDir = join(ROOT, boardSource(ROOT) === 'sample' ? SAMPLE_BOARDS : REAL_BOARDS);
+const boards = (existsSync(boardDir) ? walk(boardDir) : [])
+  .filter((f) => f.endsWith('.md'))
+  .map((f) => ({ text: readFileSync(f, 'utf8') }))
   .map((f) => parse(f.text.split(/^---$/m)[1] ?? '') ?? {});
 
 const distPaths = walk(DIST).map((f) => relative(DIST, f));
@@ -60,7 +63,7 @@ const rules: [string, Failure[]][] = [
   ['No third-party scripts (only the site and Vercel insights)', checkScriptHosts(pages, SITE_HOST)],
   ['Every inline script is allowed by the vercel.json CSP', checkCspHashes(pages, csp)],
   ['No TODO(andrew) left in src/', checkTodos(srcFiles)],
-  ['No bracketed placeholders in built pages', checkPlaceholders(pages, senderCopyBrackets(boards))],
+  ['No bracketed placeholders in built pages', checkPlaceholders(pages, quotedBrackets(boards))],
   ['No [ANDREW: ...] markers in src/ or built pages', checkAndrewMarkers(srcFiles, pages)],
   ['No "[ANDREW" anywhere under src/', checkAndrewAnywhere(allSrcFiles)],
   ['No fixture brands in src/content/', checkFixtureBrands(contentFiles)],

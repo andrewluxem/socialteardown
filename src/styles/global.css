@@ -42,7 +42,7 @@ button, input { font: inherit; color: inherit; }
   line-height: var(--display-leading);
   letter-spacing: var(--display-tracking);
 }
-h1.display { font-size: var(--h1); }
+h1.display { font-size: var(--h1); text-wrap: balance; }
 h2.display { font-size: var(--h2); }
 h3.display { font-size: var(--h3); line-height: 1; }
 
@@ -196,7 +196,7 @@ button.chip[aria-pressed='true'] .count { color: var(--on-dark-muted); }
 
 /* ---------- Placeholder and banners ---------- */
 .banner { background: var(--weak-bg); color: var(--weak-fg); border-bottom: 1px solid var(--rule); }
-.banner .wrap { padding-block: 12px; font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 600; text-transform: uppercase; letter-spacing: var(--tracking); }
+.banner .wrap { padding-block: 10px; font-size: var(--text-sm); font-weight: 500; }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }

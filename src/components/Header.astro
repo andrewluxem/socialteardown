@@ -1,9 +1,17 @@
 ---
 import wordmark from '../assets/brand/wordmark-on-dark.svg';
+import { getBoards } from '../lib/boards';
 
-// Empty until the board's pages exist. The nav and the mobile menu render
-// only when there is something to list.
-const items: { href: string; label: string; match: (p: string) => boolean }[] = [];
+// The board's pages are listed once there is a board. The nav and the mobile
+// menu render only when there is something to list.
+const items: { href: string; label: string; match: (p: string) => boolean }[] = (await getBoards()).length
+  ? [
+      { href: '/', label: 'Latest', match: (p) => p === '/' },
+      { href: '/scoreboard/', label: 'All boards', match: (p) => p.startsWith('/scoreboard/') },
+      { href: '/brands/', label: 'Brands', match: (p) => p === '/brands/' || p.startsWith('/brand/') },
+      { href: '/methodology/', label: 'Methodology', match: (p) => p === '/methodology/' },
+    ]
+  : [];
 const path = Astro.url.pathname;
 ---
 <header class="site-header">

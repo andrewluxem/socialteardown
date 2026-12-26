@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import type { Dimensions, Email } from '../src/lib/schemas';
+import type { Dimensions, Post } from '../src/lib/schemas';
 import { DIMENSION_KEYS, type DimensionKey } from '../src/config/rubric';
 
 /** Build a dimensions object with every score set to `base`, then apply overrides. */
@@ -11,20 +11,20 @@ export function dims(base: number, overrides: Partial<Record<DimensionKey, numbe
 }
 
 let n = 0;
-export function makeEmail(partial: Partial<Email> & { dimensions: Dimensions }): Email {
+export function makePost(partial: Partial<Post> & { dimensions: Dimensions }): Post {
   n++;
   return {
-    id: `test-${n}`,
+    id: `2026-12-23-brand-${n}-1`,
     brand: `Brand ${n}`,
     brand_slug: `brand-${n}`,
     industry: 'other',
-    kind: 'campaign',
-    sent_at: new Date('2026-10-06T18:00:00Z'),
-    subject: 'Subject',
-    preheader: '',
-    themes: [],
+    handle: `brand${n}`,
+    format: 'image',
+    posted_at: new Date('2026-12-23T18:00:00Z'),
+    permalink: `https://www.instagram.com/p/test${n}/`,
+    caption_first_line: 'First line',
+    thumbnail: null,
     checks: [],
-    screenshot: null,
     ...partial,
   };
 }

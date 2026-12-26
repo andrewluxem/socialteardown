@@ -1,0 +1,51 @@
+---
+// Compact scorecard used in the best and lowest pair.
+import ScoreBadge from './ScoreBadge.astro';
+import Thumb from './Thumb.astro';
+import { DIMENSIONS, SCORE_MAX } from '../config/rubric';
+import { industryLabel } from '../config/industries';
+import { FORMAT_LABELS, postTitle } from '../lib/formats';
+import { cappingDimension, lowestDimension, score } from '../lib/scoring';
+import type { Post } from '../lib/schemas';
+
+interface Props {
+  post: Post;
+  label: string;
+  /** 'best' draws a blue top rule, 'low' a near-black one. */
+  tone: 'best' | 'low';
+}
+const { post, label, tone } = Astro.props;
+const s = score(post);
+const low = cappingDimension(post) ?? lowestDimension(post);
+---
+<article class:list={['mini', `mini--${tone}`]}>
+  <p class="eyebrow">{label}</p>
+  <div class="mini-top">
+    <h3 class="mini-brand"><a href={`/post/${post.id}/`}>{post.brand}</a></h3>
+    <ScoreBadge total={s.total} band={s.band} />
+  </div>
+  <div class="mini-body">
+    {post.thumbnail && <div class="mini-thumb"><Thumb post={post} /></div>}
+    <div class="mini-text">
+      <p class="mini-title">{postTitle(post)}</p>
+      <p class="mini-meta eyebrow">{industryLabel(post.industry)} · {FORMAT_LABELS[post.format]}</p>
+    </div>
+  </div>
+  <p class="mini-note">{post.dimensions[low].score === SCORE_MAX ? 'Full marks on every dimension.' : <Fragment><span class="mono mini-dim">{DIMENSIONS[low]} {post.dimensions[low].score}/5:</span> {post.dimensions[low].note}</Fragment>}</p>
+</article>
+<style>
+  .mini { background: var(--surface); border: 1px solid var(--rule); padding: 20px 22px 22px; min-width: 0; }
+  .mini--best { border-top: 6px solid var(--strong-fg); }
+  .mini--low { border-top: 6px solid var(--ink); }
+  .mini-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+  .mini-brand { font-family: var(--font-display); font-stretch: var(--display-stretch); font-weight: var(--display-weight); text-transform: uppercase; font-size: 1.75rem; line-height: 1; }
+  .mini-brand a { text-decoration: none; display: inline-block; padding-block: 8px; margin-block: -8px; }
+  .mini-brand a:hover { text-decoration: underline; }
+  .mini-body { display: flex; gap: 16px; margin-top: 16px; }
+  .mini-thumb { flex: 0 0 96px; }
+  .mini-text { min-width: 0; }
+  .mini-title { font-size: 1.0625rem; font-weight: 500; overflow-wrap: anywhere; }
+  .mini-meta { margin-top: 6px; }
+  .mini-note { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule-2); font-size: var(--text-sm); color: var(--ink-2); }
+  .mini-dim { font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+</style>

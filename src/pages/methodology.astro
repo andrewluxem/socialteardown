@@ -1,0 +1,85 @@
+---
+import Base from '../layouts/Base.astro';
+import BoardBanner from '../components/BoardBanner.astro';
+import Legend from '../components/Legend.astro';
+import { CHECK_COUNT, CHECKS } from '../config/checks';
+import { DIMENSION_KEYS, DIMENSIONS, RUBRIC_VERSION, TOTAL_MAX, isDraftVersion, rubricLabel } from '../config/rubric';
+import { SITE, mailto } from '../config/site';
+
+const draft = isDraftVersion(RUBRIC_VERSION);
+---
+<Base title="Methodology" description="How Social Teardown picks, scores and ranks retail brands' social posts: the eight dimensions and every check behind them." noindex={draft}>
+  <BoardBanner slot="banner" />
+  <p class="eyebrow">Rubric {rubricLabel(RUBRIC_VERSION)}</p>
+  <h1 class="display" style="margin-top: 12px;">Methodology</h1>
+  <p class="lede" style="margin-top: 18px;">Each post gets 1 to 5 on eight dimensions, for a total out of {TOTAL_MAX}. The scores come from {CHECK_COUNT} pass or fail checks, all listed on this page.</p>
+
+  <div class="prose section">
+    {draft && (
+      <Fragment>
+        <h2 id="draft">This is a draft</h2>
+        <p>The checks, the way they add up and the score bands have not been compared with scores given by people yet. Until that is done, every board is labeled draft scoring and kept out of search engines. A check may change, and a post may score differently later.</p>
+        <p>Trust and Technical hygiene are the least settled. In our tests most posts got full marks on both, so they separate posts less than the other six.</p>
+      </Fragment>
+    )}
+
+    <h2 id="posts">Which posts</h2>
+    <p>Each night we look at the previous day's public Instagram posts from a fixed panel of retail brands: images, carousels and reels. Days run midnight to midnight, Mountain Time. Stories are left out because they disappear.</p>
+    <p>We score at most two posts per brand per day: the earliest, and one more picked at random. Other posts are listed under the board with a link. A post written by another account, such as a creator's post shared with the brand, is not scored.</p>
+
+    <h2 id="scoring">How a post is scored</h2>
+    <p>We look at what a person sees first, the image, first carousel slide or reel cover, together with the full caption. Later slides and the reel's video are not scored.</p>
+    <p>Fixed rules in code answer a few checks. An AI model answers the rest from the image, the caption and the brand's name. Each dimension's label says which kind it used: "Check" for code, "Judgment" for the model.</p>
+    <p>The share of checks passed sets the dimension's score:</p>
+    <ul>
+      <li>All passed: 5</li>
+      <li>Three quarters or more: 4</li>
+      <li>Half to under three quarters: 3</li>
+      <li>Some, but under half: 2</li>
+      <li>None: 1</li>
+    </ul>
+    <p>A check that does not apply to a post is left out of the count. So is one we could not verify because our copy of the post was incomplete, which never counts against the brand. With two or three checks per dimension, a 4 does not come up in this version.</p>
+    <p>A post that asks for nothing scores 1 on Call to action, even when it is a brand story that was never meant to sell.</p>
+
+    <h2 id="bands">Bands and caps</h2>
+    <p>The total sets the band. A 1 on Trust or Technical hygiene replaces the band with Capped, and the post ranks below every uncapped one, whatever its total. A person confirms every cap before it is published.</p>
+  </div>
+  <Legend />
+
+  <section class="section" aria-labelledby="checks">
+    <h2 id="checks" class="display">The checks</h2>
+    <div class="dims">
+      {DIMENSION_KEYS.map((k) => (
+        <section class="dim" aria-labelledby={`d-${k}`}>
+          <h3 id={`d-${k}`} class="display">{DIMENSIONS[k]}</h3>
+          <dl>
+            {CHECKS[k].map((c) => (
+              <div>
+                <dt>{c.name}</dt>
+                <dd><strong>Passes:</strong> {c.passes}</dd>
+                <dd><strong>Fails:</strong> {c.fails}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  </section>
+
+  <div class="prose section">
+    <h2 id="not-scored">What never counts</h2>
+    <p>Likes, comments, views and follower counts are not part of any score. They measure audience size, not the post. We do not collect or publish anything about the people who like, comment on or are tagged in a post.</p>
+
+    <h2 id="removal">Corrections and removal</h2>
+    <p>For each post we show one image, the first line of the caption, our scorecard and a link to the original. If you represent a brand and want its images replaced with text-only cards, or a score looks wrong, email <a href={mailto('Correction or removal')}>{SITE.contactEmail}</a>. We handle removal requests within 30 days, and a corrected score says so on its page.</p>
+  </div>
+</Base>
+<style>
+  .dims { display: grid; gap: 16px; margin-top: 16px; }
+  .dim { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 16px 32px; background: var(--surface); border: 1px solid var(--rule); padding: 24px; }
+  .dim dl { display: grid; gap: 18px; }
+  .dim dt { font-weight: 600; }
+  .dim dd { color: var(--ink-2); font-size: var(--text-sm); margin-top: 2px; }
+  .dim dd strong { font-weight: 500; color: var(--ink); }
+  @media (max-width: 700px) { .dim { grid-template-columns: minmax(0, 1fr); } }
+</style>

@@ -1,0 +1,19 @@
+---
+// The strip above the header on every board page: draft scoring, sample data,
+// or both. Renders nothing for a final rubric with real boards.
+import { boardSource } from '../lib/board-source';
+import { isDraftBoard } from '../lib/boards';
+import type { ScoreboardDay } from '../lib/schemas';
+
+interface Props { board?: ScoreboardDay }
+const sample = boardSource() === 'sample';
+const draft = isDraftBoard(Astro.props.board);
+---
+{(sample || draft) && (
+  <aside class="banner" aria-label="About these scores">
+    <div class="wrap">
+      {sample && <p>Sample data. These brands, posts and scores are made up.</p>}
+      {draft && <p>Draft scoring. The checks are still being tested, so scores may change. <a href="/methodology/#draft">What that means</a></p>}
+    </div>
+  </aside>
+)}

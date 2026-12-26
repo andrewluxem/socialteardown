@@ -6,7 +6,7 @@ import {
   checkFooterContact,
   checkOgImages,
   checkPlaceholders,
-  senderCopyBrackets,
+  quotedBrackets,
   checkPrivacyPage,
   checkRobots,
   checkScriptHosts,
@@ -74,9 +74,9 @@ describe('bracketed placeholders', () => {
     ]);
     expect(f.map((x) => x.detail)).toEqual(['[PRICE] on a.html, b.html', '[Scale anchors to be written] on a.html']);
   });
-  it("passes bracketed text quoted from a sender's subject, but not the same text elsewhere", () => {
-    const sender = senderCopyBrackets([
-      { emails: [{ subject: '[Welcome Flow Wool Variation B] Meet Easy Care Wool', preheader: 'Hi', themes: ['[New Arrivals]'] }] },
+  it("passes bracketed text quoted from a post, but not the same text elsewhere", () => {
+    const sender = quotedBrackets([
+      { posts: [{ caption_first_line: '[Welcome Flow Wool Variation B] Meet Easy Care Wool', checks: [{ detail: 'Says [New Arrivals].' }] }] },
     ]);
     expect([...sender]).toEqual(['[Welcome Flow Wool Variation B]', '[New Arrivals]']);
     const f = checkPlaceholders([page('a.html', '<p>[Welcome Flow Wool Variation B] Meet Easy Care Wool</p><p>[PRICE]</p>')], sender);

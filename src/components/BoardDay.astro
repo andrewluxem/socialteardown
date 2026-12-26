@@ -1,0 +1,125 @@
+---
+// One day's board: the home page (newest day) and /scoreboard/<date>/.
+import BoardBanner from './BoardBanner.astro';
+import HowScoresCard from './HowScoresCard.astro';
+import PostMiniCard from './PostMiniCard.astro';
+import Scoreboard from './Scoreboard.astro';
+import Base from '../layouts/Base.astro';
+import { TOTAL_MAX } from '../config/rubric';
+import { isDraftBoard } from '../lib/boards';
+import { formatDateTimeMT, formatLong, formatShort } from '../lib/dates';
+import { ogPath } from '../lib/og';
+import { average, bestAndWorst, rank } from '../lib/scoring';
+import type { ScoreboardDay } from '../lib/schemas';
+
+interface Props {
+  board: ScoreboardDay;
+  /** Dates of the neighboring boards, when they exist. */
+  older?: string;
+  newer?: string;
+  home?: boolean;
+}
+const { board, older, newer, home = false } = Astro.props;
+const ranked = rank(board.posts);
+const { best, worst } = bestAndWorst(board.posts);
+const avg = average(ranked.map((s) => s.total));
+const capped = ranked.filter((s) => s.capped).length;
+const day = formatLong(board.date);
+const posts = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'}`;
+
+// One line per brand, with a count when it has more than one post waiting.
+const held = [...Map.groupBy(board.held, (h) => h.brand)].map(([brand, list]) => (list.length > 1 ? `${brand} (${list.length})` : brand));
+const REASONS = {
+  daily_cap: 'Daily limit: we score at most two posts per brand per day.',
+  incomplete_capture: 'Our copy of the post was incomplete, so it was not scored.',
+} as const;
+const unscored = (Object.keys(REASONS) as (keyof typeof REASONS)[])
+  .map((reason) => ({ reason, items: board.not_scored.filter((n) => n.reason === reason) }))
+  .filter((g) => g.items.length > 0);
+---
+<Base
+  title={home ? undefined : `Posts of ${day}`}
+  description={`${posts(board.posts.length)} by retail brands on ${day}, each scored out of ${TOTAL_MAX} on a public rubric.`}
+  ogImage={ogPath.board(board.date)}
+  noindex={isDraftBoard(board)}
+>
+  <BoardBanner slot="banner" board={board} />
+  <div class="top">
+    <div class="top-text">
+      <p class="eyebrow">Daily board</p>
+      <h1 class="display">Posts of <span class="nowrap">{day}</span></h1>
+      <p class="lede top-lede">Retail brands' public Instagram posts, scored on craft and ranked. We checked {board.panel_size} brands that day.</p>
+    </div>
+    <div class="stats">
+      <p class="stat"><span class="value" data-stat="count">{ranked.length}</span><span class="label eyebrow">Posts scored</span></p>
+      <p class="stat"><span class="value"><span data-stat="avg">{avg.toFixed(1)}</span><small>/{TOTAL_MAX}</small></span><span class="label eyebrow">Average</span></p>
+      <p class="stat"><span class="value" data-stat="capped">{capped}</span><span class="label eyebrow">Capped</span></p>
+    </div>
+  </div>
+
+  {best && worst && (
+    <section class="section" aria-labelledby="pair">
+      <h2 id="pair" class="sr-only">Highest and lowest</h2>
+      <div class="pair">
+        <PostMiniCard post={best.post} label="Highest score" tone="best" />
+        <PostMiniCard post={worst.post} label={worst.capped ? 'Capped' : 'Lowest score'} tone="low" />
+      </div>
+    </section>
+  )}
+
+  <section class="section" aria-labelledby="ranked">
+    <div class="section-head">
+      <h2 id="ranked" class="display">Every scored post</h2>
+      <p class="eyebrow">Published {formatDateTimeMT(board.generated_at)}</p>
+    </div>
+    <Scoreboard ranked={ranked} />
+  </section>
+
+  <div class="with-rail section">
+    <div class="main">
+      {(held.length > 0 || unscored.length > 0 || board.not_collected.length > 0) && (
+        <section aria-labelledby="left-out">
+          <h2 id="left-out" class="display">Not on the board</h2>
+          <dl class="left-out">
+            {held.length > 0 && (
+              <div><dt>Score held for review</dt><dd>{held.join(', ')}</dd></div>
+            )}
+            {unscored.map((g) => (
+              <div>
+                <dt>Not scored</dt>
+                <dd>
+                  <p class="muted">{REASONS[g.reason]}</p>
+                  <ul>{g.items.map((n) => <li><a href={n.permalink} rel="nofollow noopener">{n.brand} on Instagram</a></li>)}</ul>
+                </dd>
+              </div>
+            ))}
+            {board.not_collected.length > 0 && (
+              <div><dt>Not collected</dt><dd><p class="muted">We could not read these brands' posts that day.</p><p>{board.not_collected.map((n) => n.brand).join(', ')}</p></dd></div>
+            )}
+          </dl>
+        </section>
+      )}
+      <nav class="days" aria-label="Other days">
+        {older && <a class="btn btn--ghost" href={`/scoreboard/${older}/`}>Older: {formatShort(older)}</a>}
+        {newer && <a class="btn btn--ghost" href={`/scoreboard/${newer}/`}>Newer: {formatShort(newer)}</a>}
+        <a class="btn btn--ghost" href="/scoreboard/">All days</a>
+      </nav>
+    </div>
+    <div class="rail"><HowScoresCard /></div>
+  </div>
+</Base>
+<style>
+  .top { display: flex; flex-wrap: wrap; gap: 28px 48px; align-items: flex-end; justify-content: space-between; }
+  .top-text { flex: 1 1 520px; min-width: 0; }
+  .top h1 { margin-top: 12px; }
+  .top-lede { margin-top: 18px; }
+  .nowrap { white-space: nowrap; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  .left-out { margin-top: 16px; border-top: 1px solid var(--rule); }
+  .left-out > div { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 4px 24px; padding-block: 16px; border-bottom: 1px solid var(--rule); }
+  .left-out dt { font-weight: 600; }
+  .left-out ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
+  .left-out li a { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .days { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+  @media (max-width: 560px) { .left-out > div { grid-template-columns: minmax(0, 1fr); } .nowrap { white-space: normal; } }
+</style>
