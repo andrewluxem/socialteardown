@@ -7,7 +7,7 @@ export const WATCHLIST = {
   priceLabel: 'Price',
   // Display text, shown as is.
   price: '$39/mo',
-  priceNote: 'Planned launch price. Waitlist members get a founding rate of $29/mo.',
+  priceNote: 'Planned launch price. Waitlist members get a founding rate of $29/mo for as long as they stay subscribed.',
   labels: {
     email: 'Email address',
     handle: "Your brand's Instagram handle or website",
