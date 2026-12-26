@@ -17,6 +17,7 @@ const PAGES = [
   ['brands', '/brands/'],
   ['brand', '/brand/ostra-coffee-co/'],
   ['methodology', '/methodology/'],
+  ['watchlist', '/watchlist/'],
   ['privacy', '/privacy/'],
   ['not-found', '/404.html'],
 ];
