@@ -25,8 +25,8 @@ export const CHECKS: Record<DimensionKey, readonly PublicCheck[]> = {
   clarity: [
     {
       name: 'Named subject',
-      passes: 'A product, offer, campaign, cause or brand event is named in words.',
-      fails: 'A viewer has to guess, or only a holiday or season is named.',
+      passes: 'A product, offer, campaign, cause or brand event is named in words. A plain product word, such as clogs or pajamas, is enough.',
+      fails: 'A viewer has to guess, or only a holiday, a season or gifts in general are named.',
     },
     {
       name: 'Concrete fact',
@@ -42,13 +42,13 @@ export const CHECKS: Record<DimensionKey, readonly PublicCheck[]> = {
     },
     {
       name: 'Readable image text',
-      passes: 'All added text that carries the message reads easily at phone width. Skipped when there is none.',
+      passes: 'All added text that carries the message reads easily at phone width. Print on a product, its packaging or a store sign does not count. Skipped when there is no added text.',
       fails: 'Any of it is too small or too faint.',
     },
     {
       name: 'Shows the subject',
-      passes: 'The image shows what the post is about: the product, place, person or event.',
-      fails: 'It is a generic seasonal scene, decoration or a text card.',
+      passes: "The image shows what the post is about: the product, place, person or event. In a holiday greeting, the brand's own store, mascot, team or products count.",
+      fails: "It is a generic seasonal scene, decoration or a text card, with nothing of the brand's own.",
     },
   ],
   copy_voice: [
@@ -88,8 +88,8 @@ export const CHECKS: Record<DimensionKey, readonly PublicCheck[]> = {
     },
     {
       name: 'Recognizable product',
-      passes: "Something is recognizable as this brand's without the handle: packaging, a store, a mascot or a marked product.",
-      fails: "The goods are unmarked, or only other brands' products show.",
+      passes: "Something is recognizable as this brand's without the handle: packaging, a store, a mascot or a marked product. A partly hidden mark counts when the brand can still be told from it.",
+      fails: "The goods are unmarked, only other brands' products show, or there is only a name or logo that is not on a product, its packaging or a store.",
     },
     {
       name: 'Name in caption',
