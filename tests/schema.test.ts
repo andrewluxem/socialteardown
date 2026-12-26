@@ -1,140 +1,132 @@
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BLOB_HOST } from '../src/config/blob';
+import { CHECKS } from '../src/config/checks';
+import { INDUSTRY_KEYS } from '../src/config/industries';
 import { DIMENSION_KEYS } from '../src/config/rubric';
 import { scoreboardSchema } from '../src/lib/schemas';
 import { frontmatter } from './helpers';
 
-// A valid board in the email contract the schemas still describe; the tests
-// below patch one field at a time. src/content/ holds no boards yet.
-const good = {
-  date: '2026-10-06',
-  generated_at: '2026-10-06T13:00:00Z',
-  rubric_version: '1.0',
-  emails: [
-    {
-      id: '2026-10-05-fixture-brand-1',
-      brand: 'Fixture Brand',
-      brand_slug: 'fixture-brand',
-      industry: 'other',
-      kind: 'campaign',
-      sent_at: '2026-10-05T18:00:00Z',
-      subject: 'Subject',
-      dimensions: Object.fromEntries(DIMENSION_KEYS.map((k) => [k, { score: 3, note: 'n', source: 'judgment' }])),
-      checks: [],
-    } as Record<string, unknown>,
-  ],
+const dimensions = Object.fromEntries(DIMENSION_KEYS.map((k) => [k, { score: 3, note: 'n', source: 'judgment' }]));
+const goodPost: Record<string, unknown> = {
+  id: '2026-12-23-fixture-brand-1',
+  brand: 'Fixture Brand',
+  brand_slug: 'fixture-brand',
+  industry: 'other',
+  handle: 'fixture.brand',
+  format: 'reel',
+  posted_at: '2026-12-23T18:00:00Z',
+  permalink: 'https://www.instagram.com/p/ABC_12-x/',
+  caption_first_line: 'First line',
+  thumbnail: `https://${BLOB_HOST}/shots/2026-12-23/2026-12-23-fixture-brand-1.webp`,
+  dimensions,
+  checks: [{ dimension: 'hook', name: 'Specific image', result: 'pass' }],
 };
-const withEmail = (patch: Record<string, unknown>) => ({ ...good, emails: [{ ...good.emails[0], ...patch }] });
+const good = { date: '2026-12-23', generated_at: '2026-12-24T11:00:00Z', rubric_version: '1.0-draft', panel_size: 78, posts: [goodPost] };
 
-function issuePaths(result: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }): string[] {
-  return (result.error?.issues ?? []).map((i) => i.path.join('.'));
-}
+/** Paths of the issues a board raises; empty means it is valid. */
+const issues = (board: Record<string, unknown>) =>
+  (scoreboardSchema.safeParse({ ...good, ...board }).error?.issues ?? []).map((i) => i.path.join('.'));
+const postIssues = (patch: Record<string, unknown>) => issues({ posts: [{ ...goodPost, ...patch }] });
+const withScore = (key: string, score: number) => ({ dimensions: { ...dimensions, [key]: { score, note: 'n', source: 'both' } } });
 
-describe('the base fixture', () => {
-  it('passes', () => {
-    expect(scoreboardSchema.safeParse(good).error?.issues ?? []).toEqual([]);
+describe('sample boards', () => {
+  const dir = join(import.meta.dirname, '../fixtures/scoreboard');
+  it.each(readdirSync(dir))('%s is valid, matches its file name and uses the public check names', (file) => {
+    const r = scoreboardSchema.safeParse(frontmatter(join(dir, file)));
+    expect(r.error?.issues ?? []).toEqual([]);
+    expect(`${r.data!.date}.md`).toBe(file);
+    for (const c of r.data!.posts.flatMap((p) => p.checks)) expect(CHECKS[c.dimension].map((x) => x.name)).toContain(c.name);
   });
 });
 
-describe('content schemas reject a malformed scoreboard', () => {
-  const bad = frontmatter(join(import.meta.dirname, 'fixtures/malformed-scoreboard.md'));
-  const result = scoreboardSchema.safeParse(bad);
-  const paths = issuePaths(result);
-
-  it('fails validation', () => {
-    expect(result.success).toBe(false);
+describe('board', () => {
+  it('accepts the base board, with or without the optional lists', () => {
+    expect(issues({})).toEqual([]);
+    const b = { brand: 'B', brand_slug: 'b' };
+    expect(issues({ held: [b, b], not_collected: [b], not_scored: [{ ...b, permalink: goodPost.permalink, reason: 'daily_cap' }] })).toEqual([]);
   });
-  it('flags the missing eighth dimension', () => {
-    expect(paths).toContain('emails.0.dimensions.technical_hygiene');
+  it('refuses a reason on a held post, so an unconfirmed claim is never published', () => {
+    expect(issues({ held: [{ brand: 'B', brand_slug: 'b', reason: 'x' }] })).toEqual(['held.0']);
   });
-  it('flags a score of 6', () => {
-    expect(paths).toContain('emails.0.dimensions.cta.score');
+  it('refuses unknown reasons, fields, versions and an empty board', () => {
+    expect(issues({ not_scored: [{ brand: 'B', brand_slug: 'b', permalink: goodPost.permalink, reason: 'boring' }] })).toEqual(['not_scored.0.reason']);
+    expect(issues({ cost_usd: 2 })).toEqual(['']);
+    expect(issues({ rubric_version: 'v1' })).toEqual(['rubric_version']);
+    expect(issues({ posts: [] })).toEqual(['posts']);
   });
-  it('flags an unknown industry', () => {
-    expect(paths).toContain('emails.0.industry');
+  it('refuses duplicate ids, and an id from another day or brand', () => {
+    expect(issues({ posts: [goodPost, goodPost] })).toEqual(['posts.1.id']);
+    expect(postIssues({ id: '2026-12-22-fixture-brand-1' })).toEqual(['posts.0.id']);
+    expect(postIssues({ id: '2026-12-23-other-brand-1' })).toEqual(['posts.0.id']);
+  });
+  it('takes the posting day in Mountain Time', () => {
+    expect(postIssues({ posted_at: '2026-12-24T06:59:00Z' })).toEqual([]);
+    expect(postIssues({ posted_at: '2026-12-24T07:00:00Z' })).toEqual(['posts.0.posted_at']);
   });
 });
 
-describe('content schemas reject other contract violations', () => {
-  it('rejects a non-integer score', () => {
-    const e = good.emails[0] as { dimensions: Record<string, Record<string, unknown>> };
-    const r = scoreboardSchema.safeParse(withEmail({ dimensions: { ...e.dimensions, cta: { ...e.dimensions.cta, score: 3.5 } } }));
-    expect(r.success).toBe(false);
+describe('post', () => {
+  it('needs exactly the eight dimensions, with whole scores from 1 to 5', () => {
+    const { trust: _, ...seven } = dimensions;
+    expect(postIssues({ dimensions: seven })).toEqual(['posts.0.dimensions.trust']);
+    expect(postIssues({ dimensions: { ...dimensions, relevance: dimensions.hook } })).toEqual(['posts.0.dimensions']);
+    for (const s of [0, 3.5, 6]) expect(postIssues(withScore('cta', s))).toEqual(['posts.0.dimensions.cta.score']);
   });
-  it('rejects an unknown dimension key', () => {
-    const e = good.emails[0] as { dimensions: Record<string, unknown> };
-    const r = scoreboardSchema.safeParse(withEmail({ dimensions: { ...e.dimensions, vibes: e.dimensions.cta } }));
-    expect(r.success).toBe(false);
+  it('refuses private fields such as the full caption, slides or likes', () => {
+    for (const k of ['caption', 'media', 'like_count']) expect(postIssues({ [k]: 'x' })).toEqual(['posts.0']);
   });
-  it('rejects a non URL-safe id', () => {
-    expect(scoreboardSchema.safeParse(withEmail({ id: 'Has Spaces' })).success).toBe(false);
+  it('keeps the caption first line to one line of 200 characters, and allows none', () => {
+    expect(postIssues({ caption_first_line: '' })).toEqual([]);
+    expect(postIssues({ caption_first_line: 'a\nb' })).toEqual(['posts.0.caption_first_line']);
+    expect(postIssues({ caption_first_line: 'a'.repeat(201) })).toEqual(['posts.0.caption_first_line']);
   });
-  it('rejects an unknown kind', () => {
-    expect(scoreboardSchema.safeParse(withEmail({ kind: 'newsletter' })).success).toBe(false);
+  it('refuses raw check ids in public text', () => {
+    expect(postIssues({ checks: [{ dimension: 'cta', name: 'cta_present', result: 'fail' }] })).toEqual(['posts.0.checks.0.name']);
+    expect(postIssues({ checks: [{ dimension: 'cta', name: 'Clear ask', result: 'fail', detail: 'hyg_no_bars failed' }] })).toEqual(['posts.0.checks.0.detail']);
   });
-  it('accepts a correction note and rejects a malformed one', () => {
-    expect(scoreboardSchema.safeParse(withEmail({ correction: { date: '2026-10-08', note: 'CTA link was fixed before send.' } })).success).toBe(true);
-    expect(scoreboardSchema.safeParse(withEmail({ correction: { date: 'yesterday', note: '' } })).success).toBe(false);
-  });
-  it('rejects duplicate ids within a file', () => {
-    expect(scoreboardSchema.safeParse({ ...good, emails: [good.emails[0], good.emails[0]] }).success).toBe(false);
-  });
-  it('rejects a check result outside pass, fail, unverified', () => {
-    expect(scoreboardSchema.safeParse(withEmail({ checks: [{ name: 'Links resolve', result: 'warn' }] })).success).toBe(false);
-  });
+  it.each(['https://www.instagram.com/p/A/?igsh=x', 'http://www.instagram.com/p/A/', 'https://example.com/p/A/', 'https://www.instagram.com/brand/'])(
+    'refuses the permalink %s',
+    (permalink) => expect(postIssues({ permalink })).toEqual(['posts.0.permalink']),
+  );
+  it.each([null, '/shots/sample/a.png'])('accepts the thumbnail %s', (thumbnail) => expect(postIssues({ thumbnail })).toEqual([]));
   it.each([
-    'http://example.com/a.png',
-    'https://example.com/a.png',
-    'https://shots.example.com/x.png',
-    'http://abc.public.blob.vercel-storage.com/x.webp',
-    'https://public.blob.vercel-storage.com/x.webp',
-    'https://abc.public.blob.vercel-storage.com.evil.example/x.webp',
-    'https://u@abc.public.blob.vercel-storage.com/x.webp',
-    'https://abc.public.blob.vercel-storage.com:8443/x.webp',
-    'https://abc.public.blob.vercel-storage.com/',
-    'https://abc.blob.vercel-storage.com/x.webp',
-    'shots/2026-10-05/a.webp',
+    `http://${BLOB_HOST}/x.webp`,
+    'https://other.public.blob.vercel-storage.com/x.webp',
+    `https://${BLOB_HOST}.evil.example/x.webp`,
+    `https://u@${BLOB_HOST}/x.webp`,
+    `https://${BLOB_HOST}:8443/x.webp`,
+    `https://${BLOB_HOST}/`,
+    'https://scontent.cdninstagram.com/x.jpg',
     '/shots/',
     '',
-  ])('rejects the screenshot %j', (screenshot) => {
-    expect(scoreboardSchema.safeParse(withEmail({ screenshot })).success).toBe(false);
+  ])('refuses the thumbnail %j', (thumbnail) => expect(postIssues({ thumbnail })).toEqual(['posts.0.thumbnail']));
+});
+
+describe('hard fails', () => {
+  const fail = { dimension: 'trust', name: 'Image and caption agree', result: 'fail', detail: '30% in the image, 20% in the caption.' };
+  const capped = { ...withScore('trust', 1), checks: [fail], cap_confirmed_on: '2026-12-24' };
+  it('publishes a 1 on Trust with evidence and a confirmation date', () => {
+    expect(postIssues(capped)).toEqual([]);
+  });
+  it('refuses one nobody confirmed', () => {
+    expect(postIssues({ ...capped, cap_confirmed_on: undefined })).toEqual(['posts.0.cap_confirmed_on']);
+  });
+  it('refuses one without a failed check of the same dimension with a detail', () => {
+    for (const c of [{ ...fail, detail: undefined }, { ...fail, dimension: 'hook' }, { ...fail, result: 'pass' }]) {
+      expect(postIssues({ ...capped, checks: [c] })).toEqual(['posts.0.dimensions.trust.score']);
+    }
+  });
+  it('refuses a confirmation on a post that is not capped', () => {
+    expect(postIssues({ cap_confirmed_on: '2026-12-24' })).toEqual(['posts.0.cap_confirmed_on']);
   });
 });
 
-describe('rubric v1 contract additions', () => {
-  it('accepts an unverified check', () => {
-    const r = scoreboardSchema.safeParse(
-      withEmail({ checks: [{ name: 'Secondary links resolve', result: 'unverified', detail: 'HTTP 403 twice' }] }),
+describe('industries', () => {
+  it('has every key of the shared brand registry', () => {
+    expect([...INDUSTRY_KEYS].sort()).toEqual(
+      ['beauty', 'ecommerce', 'fashion', 'finance', 'food', 'health', 'home', 'media', 'other', 'outdoor', 'saas', 'travel'],
     );
-    expect(r.error?.issues ?? []).toEqual([]);
-  });
-  it.each([
-    'https://shots.public.blob.vercel-storage.com/2026-10-06-gap-1.png',
-    'https://abc123.public.blob.vercel-storage.com/shots/2026-10-14/2026-10-14-fixture-brand-1.webp',
-    '/shots/2026-10-05/cinder-kitchen-1.png',
-    null,
-  ])('accepts the screenshot %j', (screenshot) => {
-    const r = scoreboardSchema.safeParse(withEmail({ screenshot }));
-    expect(r.error?.issues ?? []).toEqual([]);
-  });
-  it('rejects a cap with no failed check behind it', () => {
-    const e = good.emails[0] as { dimensions: Record<string, Record<string, unknown>> };
-    const r = scoreboardSchema.safeParse(
-      withEmail({
-        dimensions: { ...e.dimensions, trust: { ...e.dimensions.trust, score: 1 } },
-        checks: [{ name: 'Unsubscribe present', result: 'pass' }],
-      }),
-    );
-    expect(r.success).toBe(false);
-  });
-  it('accepts a cap backed by a failed check with evidence', () => {
-    const e = good.emails[0] as { dimensions: Record<string, Record<string, unknown>> };
-    const r = scoreboardSchema.safeParse(
-      withEmail({
-        dimensions: { ...e.dimensions, technical_hygiene: { ...e.dimensions.technical_hygiene, score: 1 } },
-        checks: [{ name: 'Primary CTA resolves', result: 'fail', detail: 'HTTP 404 twice, browser UA' }],
-      }),
-    );
-    expect(r.error?.issues ?? []).toEqual([]);
   });
 });

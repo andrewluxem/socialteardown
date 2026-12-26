@@ -1,0 +1,14 @@
+---
+import BoardDay from '../../components/BoardDay.astro';
+import { getBoards } from '../../lib/boards';
+
+export async function getStaticPaths() {
+  const boards = await getBoards();
+  return boards.map((board, i) => ({
+    params: { date: board.date },
+    props: { board, older: boards[i + 1]?.date, newer: boards[i - 1]?.date },
+  }));
+}
+const { board, older, newer } = Astro.props;
+---
+<BoardDay board={board} older={older} newer={newer} />

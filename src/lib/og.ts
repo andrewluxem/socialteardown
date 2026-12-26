@@ -90,9 +90,27 @@ export function ogTree(spec: OgSpec): Node {
   );
 }
 
+async function renderPng(tree: Node, width: number, height: number): Promise<Uint8Array> {
+  const svg = await satori(tree as unknown as Parameters<typeof satori>[0], { width, height, fonts: loadFonts() });
+  return new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
+}
+
 export async function renderOgPng(spec: OgSpec): Promise<Uint8Array> {
-  const svg = await satori(ogTree(spec) as unknown as Parameters<typeof satori>[0], { width: OG_WIDTH, height: OG_HEIGHT, fonts: loadFonts() });
-  return new Resvg(svg, { fitTo: { mode: 'width', value: OG_WIDTH } }).render().asPng();
+  return renderPng(ogTree(spec), OG_WIDTH, OG_HEIGHT);
+}
+
+/** A 4:5 stand-in for a post image on the sample boards. */
+export async function renderSampleShot(brand: string, seed: string): Promise<Uint8Array> {
+  const hue = [...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  const tree = el(
+    'div',
+    { width: 540, height: 675, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 44, backgroundColor: `hsl(${hue}, 35%, 28%)`, color: C.onDark },
+    [
+      el('div', { display: 'flex', fontFamily: 'IBM Plex Mono', fontWeight: 500, fontSize: 24 }, 'Sample image'),
+      el('div', { display: 'flex', fontFamily: 'Anton', fontSize: 84, lineHeight: 1.05, textTransform: 'uppercase' }, brand),
+    ],
+  );
+  return renderPng(tree, 540, 675);
 }
 
 export function pngResponse(png: Uint8Array): Response {
@@ -103,4 +121,6 @@ export function pngResponse(png: Uint8Array): Response {
 export const ogPath = {
   // Static brand card from public/ (src/assets/brand/og-default.svg is its master).
   default: '/og-default.png',
+  /** Built by src/pages/og/scoreboard/. */
+  board: (date: string) => `/og/scoreboard/${date}.png`,
 };

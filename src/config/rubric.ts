@@ -1,25 +1,39 @@
-// The email rubric v1 this site was seeded from. The social rubric keeps its
-// mechanics (8 dimensions, 1 to 5, 8 to 40, the same bands) and replaces the
-// keys and display names when its contract is final. Once published, keys
-// are part of the content contract and must not change; only display names may.
-// offer_clarity displays as "Clarity" and personalization as "Relevance" so
-// every dimension applies to every send (welcome and transactional included).
+// The social rubric: 8 dimensions, 1 to 5 each, total 8 to 40. Once a board is
+// published the keys are part of the content contract and must not change; only
+// display names may.
+
+/**
+ * The rubric the site describes. While it contains "-draft" every board page is
+ * noindex and labelled draft scoring, and the scorer may publish from a draft
+ * codebook. The scorer's export compares its own version with this value.
+ */
+export const RUBRIC_VERSION: string = '1.0-draft';
+
+export function isDraftVersion(version: string): boolean {
+  return version.includes('-draft');
+}
+
+/** "1.0-draft" reads "1.0 draft"; "1.0" stays "1.0". */
+export function rubricLabel(version: string): string {
+  return version.replace('-', ' ');
+}
+
 export const DIMENSIONS = {
-  subject_preheader: 'Subject & preheader',
-  offer_clarity: 'Clarity',
-  design_hierarchy: 'Design & hierarchy',
+  hook: 'Hook',
+  clarity: 'Clarity',
+  visual_hierarchy: 'Visual & hierarchy',
   copy_voice: 'Copy & voice',
   cta: 'Call to action',
-  personalization: 'Relevance',
+  brand_recognizability: 'Brand recognizability',
   trust: 'Trust',
   technical_hygiene: 'Technical hygiene',
 } as const;
 
 export type DimensionKey = keyof typeof DIMENSIONS;
 
-export const DIMENSION_KEYS = Object.keys(DIMENSIONS) as DimensionKey[];
+export const DIMENSION_KEYS = Object.keys(DIMENSIONS) as [DimensionKey, ...DimensionKey[]];
 
-/** A score of 1 on any of these caps the email regardless of its total. */
+/** A score of 1 on any of these caps the post regardless of its total. */
 export const CAPPING_DIMENSIONS: readonly DimensionKey[] = ['trust', 'technical_hygiene'];
 
 export const SCORE_MIN = 1;

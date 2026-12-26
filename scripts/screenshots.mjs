@@ -10,6 +10,13 @@ const OUT = new URL('../docs/screenshots/', import.meta.url);
 const WIDTHS = [1280, 390];
 const PAGES = [
   ['home', '/'],
+  ['all-boards', '/scoreboard/'],
+  // Sample pages; they stop building once real boards exist.
+  ['post', '/post/2026-12-23-tidewater-travel-1/'],
+  ['post-capped', '/post/2026-12-22-pulsewear-1/'],
+  ['brands', '/brands/'],
+  ['brand', '/brand/ostra-coffee-co/'],
+  ['methodology', '/methodology/'],
   ['watchlist', '/watchlist/'],
   ['privacy', '/privacy/'],
   ['not-found', '/404.html'],

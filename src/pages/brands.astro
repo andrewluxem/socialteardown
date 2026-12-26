@@ -1,0 +1,40 @@
+---
+import Base from '../layouts/Base.astro';
+import BoardBanner from '../components/BoardBanner.astro';
+import NoBoards from '../components/NoBoards.astro';
+import { INDUSTRY_KEYS, industryLabel } from '../config/industries';
+import { TOTAL_MAX } from '../config/rubric';
+import { getBoards, groupByBrand, isDraftBoard } from '../lib/boards';
+import { average, total } from '../lib/scoring';
+
+const brands = groupByBrand(await getBoards());
+const groups = INDUSTRY_KEYS.map((key) => ({ key, brands: brands.filter((b) => b.industry === key) })).filter((g) => g.brands.length > 0);
+---
+<Base title="Brands" description="Every retail brand with a scored social post, by industry." noindex={isDraftBoard() || brands.length === 0}>
+  <BoardBanner slot="banner" />
+  <p class="eyebrow">Brands with a scored post</p>
+  <h1 class="display" style="margin-top: 12px;">Brands</h1>
+  {brands.length === 0 && <NoBoards />}
+  <div class="groups section">
+    {groups.map((g) => (
+      <section aria-labelledby={`g-${g.key}`}>
+        <h2 id={`g-${g.key}`} class="display group-name">{industryLabel(g.key)}</h2>
+        <ul>
+          {g.brands.map((b) => (
+            <li>
+              <a href={`/brand/${b.slug}/`}>{b.brand}</a>
+              <span class="muted"><span class="num">{average(b.posts.map((p) => total(p.post))).toFixed(1)}</span>/{TOTAL_MAX} over {b.posts.length} {b.posts.length === 1 ? 'post' : 'posts'}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Base>
+<style>
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 36px 32px; align-items: start; }
+  .group-name { font-size: 1.375rem; margin-bottom: 10px; }
+  .groups ul { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
+  .groups li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; min-height: 48px; border-bottom: 1px solid var(--rule); font-size: var(--text-sm); }
+  .groups li a { display: inline-flex; align-items: center; min-height: var(--touch); font-size: 1rem; font-weight: 600; }
+</style>

@@ -1,0 +1,140 @@
+---
+import Base from '../../layouts/Base.astro';
+import BoardBanner from '../../components/BoardBanner.astro';
+import Pips from '../../components/Pips.astro';
+import ScoreBadge from '../../components/ScoreBadge.astro';
+import Thumb from '../../components/Thumb.astro';
+import { industryLabel } from '../../config/industries';
+import { BANDS, DIMENSION_KEYS, DIMENSIONS, TOTAL_MAX, rubricLabel } from '../../config/rubric';
+import { SITE, mailto } from '../../config/site';
+import { getBoards, isDraftBoard } from '../../lib/boards';
+import { formatDateTimeMT, formatLong, formatMedium } from '../../lib/dates';
+import { FORMAT_LABELS, postTitle } from '../../lib/formats';
+import { cappingDimension, lowestDimension, rank, score } from '../../lib/scoring';
+
+export async function getStaticPaths() {
+  const boards = await getBoards();
+  return boards.flatMap((board) => board.posts.map((post) => ({ params: { id: post.id }, props: { board, post } })));
+}
+const { board, post } = Astro.props;
+const s = score(post);
+const place = rank(board.posts).findIndex((r) => r.post.id === post.id) + 1;
+const cap = cappingDimension(post);
+const low = lowestDimension(post);
+const day = formatLong(board.date);
+const SOURCE = { check: 'Check', judgment: 'Judgment', both: 'Check + judgment' } as const;
+const RESULT = { pass: 'Pass', fail: 'Fail', unverified: 'Unverified' } as const;
+const seen = { image: 'the image', carousel: 'the first slide', reel: 'the cover image' }[post.format];
+const verdict = cap
+  ? `${DIMENSIONS[cap]} scored 1, which outweighs the total.`
+  : post.dimensions[low].score === 5
+    ? 'Full marks on every dimension.'
+    : `Weakest dimension: ${DIMENSIONS[low]}, ${post.dimensions[low].score} out of 5.`;
+---
+<Base
+  title={`${post.brand}, ${formatMedium(board.date)}: ${s.total}/${TOTAL_MAX}`}
+  description={`How ${post.brand}'s ${FORMAT_LABELS[post.format].toLowerCase()} of ${day} scored on eight dimensions: ${s.total} of ${TOTAL_MAX}, ${BANDS[s.band].label}.`}
+  ogType="article"
+  noindex={isDraftBoard(board)}
+>
+  <BoardBanner slot="banner" board={board} />
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      <li><a href={`/scoreboard/${board.date}/`}>{day}</a></li>
+      <li><a href={`/brand/${post.brand_slug}/`}>{post.brand}</a></li>
+    </ol>
+  </nav>
+
+  <div class="post">
+    <div class="post-head">
+      <p class="eyebrow">{place} of {board.posts.length} on {day}</p>
+      <h1 class="display">{post.brand}</h1>
+      <p class="caption">{postTitle(post)}</p>
+      <div class="verdict">
+        <ScoreBadge total={s.total} band={s.band} class="verdict-badge" />
+        <p><strong>{BANDS[s.band].label}.</strong> {verdict}</p>
+      </div>
+      {cap && post.cap_confirmed_on && <p class="muted small">A person confirmed this cap on {formatMedium(post.cap_confirmed_on)}.</p>}
+      {post.correction && <p class="correction"><strong>Corrected {formatMedium(post.correction.date)}.</strong> {post.correction.note}</p>}
+    </div>
+
+    <div class="post-side">
+      {post.thumbnail && <Thumb post={post} eager />}
+      <p><a class="btn btn--ghost" href={post.permalink} rel="nofollow noopener">See the post on Instagram</a></p>
+      <dl class="facts">
+        <div><dt>Account</dt><dd>@{post.handle}</dd></div>
+        <div><dt>Format</dt><dd>{FORMAT_LABELS[post.format]}</dd></div>
+        <div><dt>Industry</dt><dd>{industryLabel(post.industry)}</dd></div>
+        <div><dt>Posted</dt><dd>{formatDateTimeMT(post.posted_at)}</dd></div>
+        <div><dt>Rubric</dt><dd>{rubricLabel(board.rubric_version)}</dd></div>
+      </dl>
+    </div>
+
+    <div class="post-main">
+      <h2 class="display">The eight dimensions</h2>
+      <p class="muted small">Scored on {seen} and the caption. Likes and views are not part of the score.</p>
+      <ol class="dims">
+        {DIMENSION_KEYS.map((k) => {
+          const d = post.dimensions[k];
+          const checks = post.checks.filter((c) => c.dimension === k);
+          return (
+            <li>
+              <div class="dim-head">
+                <h3>{DIMENSIONS[k]}</h3>
+                <span class="eyebrow">{SOURCE[d.source]}</span>
+                <span class="dim-score"><Pips score={d.score} /><span class="num" aria-hidden="true">{d.score}/5</span></span>
+              </div>
+              <p class="dim-note">{d.note}</p>
+              {checks.length > 0 && (
+                <ul class="checks">
+                  {checks.map((c) => (
+                    <li>
+                      <span class={`result result--${c.result}`}>{RESULT[c.result]}</span>
+                      <span><strong>{c.name}</strong>{c.detail && <span class="detail">{c.detail}</span>}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p class="muted small">Scores are commentary on a public post. Is something wrong, or do you want the image removed? Email <a href={mailto(`Post ${post.id}`)}>{SITE.contactEmail}</a>. <a href="/methodology/#removal">How removal works</a>.</p>
+    </div>
+  </div>
+</Base>
+<style>
+  .post { display: grid; grid-template: 'side head' auto 'side main' 1fr / minmax(0, 340px) minmax(0, 1fr); gap: 40px 48px; align-items: start; }
+  .post-head { grid-area: head; }
+  .post-main { grid-area: main; }
+  .post-side { grid-area: side; display: flex; flex-direction: column; gap: 16px; }
+  .post-side .btn { width: 100%; text-align: center; }
+  .facts { border-top: 1px solid var(--rule); font-size: var(--text-sm); }
+  .facts div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--rule); }
+  .facts dt { color: var(--muted); }
+  .facts dd { overflow-wrap: anywhere; }
+  .post-head h1 { margin-top: 10px; overflow-wrap: anywhere; }
+  .caption { margin-top: 16px; font-size: var(--text-lg); max-width: var(--measure); overflow-wrap: anywhere; }
+  .verdict { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
+  .verdict :global(.verdict-badge) { font-size: 1.75rem; min-width: 88px; min-height: 56px; flex: none; }
+  .small { font-size: var(--text-sm); margin-top: 12px; max-width: var(--measure); }
+  .correction { margin-top: 16px; padding: 12px 16px; background: var(--header-bg-2); }
+  .dims { list-style: none; padding: 0; margin-top: 16px; background: var(--surface); border: 1px solid var(--rule); }
+  .dims > li { padding: 18px 20px; }
+  .dims > li + li { border-top: 1px solid var(--rule); }
+  .dim-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+  .dim-head h3 { font-size: 1.125rem; }
+  .dim-score { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+  .dim-note { margin-top: 8px; color: var(--ink-2); overflow-wrap: anywhere; }
+  .checks { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 8px; font-size: var(--text-sm); }
+  .checks li { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+  .detail { display: block; color: var(--muted); overflow-wrap: anywhere; }
+  .result { font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; padding: 2px 8px; justify-self: start; }
+  .result--pass { background: var(--strong-bg); color: var(--strong-fg); }
+  .result--fail { background: var(--weak-bg); color: var(--weak-fg); }
+  .result--unverified { background: var(--solid-bg); color: var(--muted); }
+  @media (max-width: 800px) {
+    .post { grid-template: 'head' 'side' 'main' / minmax(0, 1fr); gap: 28px; }
+    .post-side { max-width: 420px; }
+  }
+</style>

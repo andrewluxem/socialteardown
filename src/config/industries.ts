@@ -1,8 +1,11 @@
 // Industry keys are part of the content contract. Keys are what the pipeline
-// writes; labels are what the site shows.
+// writes; labels are what the site shows. Same keys and labels as the shared
+// brand registry's data/industries.json.
 export const INDUSTRIES = {
   ecommerce: 'E-commerce',
   fashion: 'Fashion',
+  beauty: 'Beauty & personal care',
+  outdoor: 'Outdoor & sporting goods',
   food: 'Food',
   travel: 'Travel',
   home: 'Home',

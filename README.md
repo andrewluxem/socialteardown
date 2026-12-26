@@ -1,11 +1,10 @@
 # Social Teardown
 
-The public site for [socialteardown.com](https://www.socialteardown.com). Until the first board
-ships it is a "launching soon" holding page, a privacy page and a 404.
+The public site for [socialteardown.com](https://www.socialteardown.com). It shows
+a daily board of retail brands' Instagram posts, scored on a public rubric. Until the first real
+board lands, production shows a "launching soon" holding page.
 
-Seeded from the sibling email teardown site, so the stack, tokens and checks match it. The board's
-components are kept for reuse; the data loaders and pages that only made sense for email were
-removed. See "Seeded from the email site" below for what is still email-shaped.
+Seeded from the sibling email teardown site, so the stack and tokens match it.
 
 Static Astro site. No client framework. Every page reads fine with JavaScript off.
 
@@ -35,21 +34,34 @@ and `{emailProvider}` tokens, filled in from the config at build.
 ## Open Graph images
 
 Every page uses the static `public/og-default.png` unless it passes its own `ogImage`.
-`src/lib/og.ts` renders per-page 1200x630 cards at build time (satori + resvg, Anton and IBM Plex
-Mono) for the board's pages once they exist.
+`src/lib/og.ts` renders 1200x630 cards at build time (satori + resvg, Anton and IBM Plex Mono); each
+board gets one at `/og/scoreboard/<date>.png`.
 
-## Seeded from the email site
+## Boards
 
-Kept for the daily board, still typed to the email contract until the social one exists:
+One file per posting day in `src/content/scoreboard/<date>.md`; the format is in
+[docs/CONTENT-CONTRACT.md](docs/CONTENT-CONTRACT.md) and enforced by `src/lib/schemas.ts`. Totals,
+bands and ranks are worked out at build (`src/lib/scoring.ts`), never stored.
 
-- `src/components/Scoreboard.astro`, `src/scripts/scoreboard-filter.ts`,
-  `src/components/EmailMiniCard.astro`, `src/components/HowScoresCard.astro`
-- `src/lib/schemas.ts` (scoreboard and email schemas), `src/lib/scoring.ts`
-- `src/config/rubric.ts` (email rubric v1 keys and names; the social rubric keeps the same
-  mechanics: 8 dimensions, 1 to 5, 8 to 40, same bands)
+| Page | What it shows |
+|---|---|
+| `/` | The newest board |
+| `/scoreboard/`, `/scoreboard/<date>/` | Every board, one board |
+| `/post/<id>/` | A post's scorecard |
+| `/brands/`, `/brand/<slug>/` | Brands with a scored post, one brand's averages and posts |
+| `/methodology/` | The rubric and its checks (`src/config/checks.ts`) |
 
-Generic and ready: `ScoreBadge`, `Legend`, `Pips`, `SignupForm`, `SignupCard`, `src/lib/dates.ts`,
-`src/lib/og.ts`, `src/lib/site-tokens.ts`, `src/config/industries.ts` (shared registry keys).
+**Sample data.** With no real board, every build except Vercel production uses the made-up boards
+in `fixtures/scoreboard/` and says so in a strip above the header. Production never shows them
+(`src/lib/board-source.ts`). The first real file switches every build over.
+
+**Draft scoring.** While `RUBRIC_VERSION` in `src/config/rubric.ts` contains `-draft`, every board
+page, the home page included, is labeled draft scoring, noindex and out of the sitemap. Setting it
+to `1.0` ends that for new boards; a board file that says `1.0-draft` keeps its label.
+
+**Thumbnails** load only from the site's Blob store (`src/config/blob.ts`, also in the CSP).
+
+## Signups
 
 The signup forms post to `PUBLIC_SIGNUP_ENDPOINT`. While it is unset they show "Signups open
 soon" and nothing is sent.

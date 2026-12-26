@@ -201,26 +201,25 @@ export function checkAndrewAnywhere(files: TextFile[]): Failure[] {
 // ---------- Built HTML ----------
 
 /**
- * Bracketed text that a sender wrote into an email's subject, preheader, brand
- * or themes on a scoreboard (e.g. a subject that starts "[Welcome Flow Wool
- * Variation B]"). The site quotes it as is, so it is not a placeholder.
+ * Bracketed text a board quotes from a post: its caption first line, and the
+ * notes and check details that quote it. The site shows it as is, so it is not
+ * a placeholder.
  */
-export function senderCopyBrackets(boards: { emails?: Record<string, unknown>[] }[]): Set<string> {
+export function quotedBrackets(boards: { posts?: Record<string, unknown>[] }[]): Set<string> {
   const out = new Set<string>();
-  for (const b of boards) {
-    for (const e of b.emails ?? []) {
-      const copy = [e.subject, e.preheader, e.brand, ...(Array.isArray(e.themes) ? e.themes : [])];
-      for (const s of copy) if (typeof s === 'string') for (const m of s.match(PLACEHOLDER) ?? []) out.add(m);
-    }
-  }
+  const walk = (v: unknown): void => {
+    if (typeof v === 'string') for (const m of v.match(PLACEHOLDER) ?? []) out.add(m);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  for (const b of boards) walk(b.posts);
   return out;
 }
 
-export function checkPlaceholders(pages: Page[], senderCopy: Set<string> = new Set()): Failure[] {
+export function checkPlaceholders(pages: Page[], quoted: Set<string> = new Set()): Failure[] {
   const where = new Map<string, string[]>();
   for (const p of pages) {
     for (const m of new Set(visible(p.html).match(PLACEHOLDER) ?? [])) {
-      if (!senderCopy.has(m)) where.set(m, [...(where.get(m) ?? []), p.path]);
+      if (!quoted.has(m)) where.set(m, [...(where.get(m) ?? []), p.path]);
     }
   }
   return [...where.entries()].sort().map(([ph, paths]) => ({ detail: `${ph} on ${list(paths)}` }));

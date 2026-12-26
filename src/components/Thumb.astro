@@ -1,0 +1,27 @@
+---
+// A post's one published image, whole, in a 4:5 frame. Never cropped: framing
+// is part of what is scored.
+import { FORMAT_LABELS } from '../lib/formats';
+import type { Post } from '../lib/schemas';
+
+interface Props {
+  post: Post;
+  eager?: boolean;
+}
+const { post, eager = false } = Astro.props;
+const part = { image: 'image', carousel: 'first slide', reel: 'cover' }[post.format];
+---
+{post.thumbnail && (
+  <img
+    class="thumb"
+    src={post.thumbnail}
+    width="400"
+    height="500"
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+    alt={`${FORMAT_LABELS[post.format]} by ${post.brand} on Instagram, ${part}`}
+  />
+)}
+<style>
+  .thumb { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; background: var(--header-bg-2); border: 1px solid var(--rule); }
+</style>

@@ -1,25 +1,24 @@
-// Zod schemas for content. The scoreboard and email schemas are the email
-// board contract this site was seeded from, kept as the starting point for the
-// social post contract; no collection loads them yet (src/content.config.ts
-// loads pages only).
-// Kept free of astro:content imports so Vitest can validate fixtures directly.
+// Zod schemas for content: the board contract (docs/CONTENT-CONTRACT.md) and
+// the markdown pages. Kept free of astro:content imports so Vitest and plain
+// Node can validate files directly.
 import { z } from 'astro/zod';
-import { INDUSTRY_KEYS } from '../config/industries';
-import { SCORE_MAX, SCORE_MIN } from '../config/rubric';
+import { INDUSTRY_KEYS } from '../config/industries.ts';
+import { BLOB_HOST } from '../config/blob.ts';
+import { CAPPING_DIMENSIONS, DIMENSION_KEYS, SCORE_MAX, SCORE_MIN } from '../config/rubric.ts';
+import { mtDate } from './dates.ts';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** Public host suffix of the Vercel Blob store that holds screenshots. */
-export const BLOB_HOST_SUFFIX = '.public.blob.vercel-storage.com';
+/** Longest caption first line a board may carry. The scorer cuts longer ones. */
+export const FIRST_LINE_MAX = 200;
 
 /**
- * A screenshot reference: a path under /shots/ (fixtures, files in
- * public/shots/) or an https URL on a Vercel Blob public host
- * (*.public.blob.vercel-storage.com) with no credentials, port or empty
- * path. Any other URL is refused. Same rule as the scorer's
- * site_schema_check.py.
+ * A thumbnail reference: a path under /shots/ (samples, built by
+ * src/pages/shots/) or an https URL on the site's own Vercel Blob store with
+ * no credentials, port or empty path. Any other URL is refused, and the
+ * vercel.json CSP would not load it.
  */
-export function isScreenshotRef(v: string): boolean {
+export function isThumbnailRef(v: string): boolean {
   if (!v || /\s/.test(v)) return false;
   if (/^\/shots\/\S+$/.test(v)) return true;
   let u: URL;
@@ -28,14 +27,7 @@ export function isScreenshotRef(v: string): boolean {
   } catch {
     return false;
   }
-  return (
-    u.protocol === 'https:' &&
-    u.hostname.endsWith(BLOB_HOST_SUFFIX) &&
-    !u.username &&
-    !u.password &&
-    u.port === '' &&
-    u.pathname.length > 1
-  );
+  return u.protocol === 'https:' && u.hostname === BLOB_HOST && !u.username && !u.password && u.port === '' && u.pathname.length > 1;
 }
 
 /**
@@ -51,82 +43,85 @@ export const isoDate = z.preprocess(
 export const isoDateTime = z.coerce.date();
 
 export const industrySchema = z.enum(INDUSTRY_KEYS);
-export const kindSchema = z.enum(['campaign', 'welcome', 'transactional']);
+export const formatSchema = z.enum(['image', 'carousel', 'reel']);
+const slug = z.string().regex(SLUG, 'must be lowercase, URL-safe (a-z, 0-9, hyphens)');
+const brandFields = { brand: z.string().min(1), brand_slug: slug };
+
+/** The post on Instagram: /p/ or /reel/, no query string (a tracking one could ride in). */
+const permalinkSchema = z
+  .string()
+  .regex(/^https:\/\/www\.instagram\.com\/(?:[A-Za-z0-9._]+\/)?(?:p|reel)\/[A-Za-z0-9_-]+\/$/, 'permalink must be an instagram.com post or reel URL');
+
+/** Text the site shows as is. Refuses raw check ids. */
+const publicText = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((v) => !/\b(?:hook|clear|vis|copy|cta|brand|trust|hyg)_[a-z_]+\b/.test(v), 'raw check ids are not public text');
 
 export const dimensionSchema = z.strictObject({
   score: z.number().int().min(SCORE_MIN).max(SCORE_MAX),
-  note: z.string().min(1),
+  note: publicText,
   source: z.enum(['check', 'judgment', 'both']),
 });
 
 // strictObject: a missing OR an unknown dimension fails the build.
 export const dimensionsSchema = z.strictObject({
-  subject_preheader: dimensionSchema,
-  offer_clarity: dimensionSchema,
-  design_hierarchy: dimensionSchema,
+  hook: dimensionSchema,
+  clarity: dimensionSchema,
+  visual_hierarchy: dimensionSchema,
   copy_voice: dimensionSchema,
   cta: dimensionSchema,
-  personalization: dimensionSchema,
+  brand_recognizability: dimensionSchema,
   trust: dimensionSchema,
   technical_hygiene: dimensionSchema,
 });
 
 export const checkSchema = z.strictObject({
-  name: z.string().min(1),
-  // unverified: the check could not reach a verdict (403, 429, timeout, image-only
-  // footer). Rubric v1 never penalizes it, so it renders neutral.
+  dimension: z.enum(DIMENSION_KEYS),
+  name: publicText,
+  // unverified: our capture was incomplete, so the check was left out of the
+  // score. It never counts against the brand and renders neutral.
   result: z.enum(['pass', 'fail', 'unverified']),
-  detail: z.string().optional(),
+  detail: publicText.optional(),
 });
 
-const emailBase = z.strictObject({
-  id: z.string().regex(SLUG, 'id must be lowercase, URL-safe (a-z, 0-9, hyphens)'),
-  brand: z.string().min(1),
-  brand_slug: z.string().regex(SLUG, 'brand_slug must be lowercase, URL-safe'),
+const postBase = z.strictObject({
+  id: slug,
+  ...brandFields,
   industry: industrySchema,
-  kind: kindSchema,
-  sent_at: isoDateTime,
-  subject: z.string().min(1),
-  preheader: z.string().default(''),
-  themes: z.array(z.string().min(1)).default([]),
+  handle: z.string().regex(/^[A-Za-z0-9._]{1,30}$/, 'handle has no @'),
+  format: formatSchema,
+  posted_at: isoDateTime,
+  permalink: permalinkSchema,
+  // Never the full caption. Empty when the post has none.
+  caption_first_line: z.string().max(FIRST_LINE_MAX).regex(/^[^\r\n]*$/, 'one line only'),
+  thumbnail: z.string().refine(isThumbnailRef, `thumbnail must be an https URL on ${BLOB_HOST}`).nullable(),
   dimensions: dimensionsSchema,
   checks: z.array(checkSchema).default([]),
-  // A local path under /shots/ or an https URL on the public Blob store
-  // (isScreenshotRef). Real screenshots go to Blob, never into git.
-  screenshot: z
-    .string()
-    .refine(
-      isScreenshotRef,
-      `screenshot must be a path under /shots/ or an https URL on *${BLOB_HOST_SUFFIX}`,
-    )
-    .nullable()
-    .default(null),
+  // The day a person confirmed the 1 on Trust or Technical hygiene.
+  cap_confirmed_on: isoDate.optional(),
   // Set when a score was changed after publication; shown on the scorecard.
-  correction: z
-    .strictObject({
-      date: isoDate,
-      note: z.string().min(1),
-    })
-    .optional(),
+  correction: z.strictObject({ date: isoDate, note: publicText }).optional(),
 });
 
 /**
- * Hard-fail evidence gate. A 1 on a capping dimension (Trust, Technical
- * hygiene) caps the email publicly, so it must be backed by at least one
- * failed check with a non-empty detail. A cap with no evidence fails the build.
+ * Hard-fail gate. A 1 on a capping dimension caps the post publicly, so it
+ * must be backed by a failed check of that dimension with a detail, and by the
+ * date a person confirmed it. Without both the build fails.
  */
-export const emailSchema = emailBase.superRefine((e, ctx) => {
-  const capped = (['trust', 'technical_hygiene'] as const).filter((k) => e.dimensions[k].score === 1);
-  if (!capped.length) return;
-  const evidenced = e.checks.some((c) => c.result === 'fail' && (c.detail ?? '').trim().length > 0);
-  if (!evidenced) {
-    capped.forEach((k) =>
-      ctx.addIssue({
-        code: 'custom',
-        path: ['dimensions', k, 'score'],
-        message: `${k} is 1 (capped) but no failed check with a detail backs it`,
-      }),
-    );
+export const postSchema = postBase.superRefine((p, ctx) => {
+  const capped = CAPPING_DIMENSIONS.filter((k) => p.dimensions[k].score === 1);
+  for (const k of capped) {
+    if (!p.checks.some((c) => c.dimension === k && c.result === 'fail' && c.detail)) {
+      ctx.addIssue({ code: 'custom', path: ['dimensions', k, 'score'], message: `${k} is 1 (capped) but no failed ${k} check with a detail backs it` });
+    }
+  }
+  if (capped.length && !p.cap_confirmed_on) {
+    ctx.addIssue({ code: 'custom', path: ['cap_confirmed_on'], message: 'a capped post needs the date a person confirmed it; until then list it in held' });
+  }
+  if (!capped.length && p.cap_confirmed_on) {
+    ctx.addIssue({ code: 'custom', path: ['cap_confirmed_on'], message: 'only a capped post carries cap_confirmed_on' });
   }
 });
 
@@ -134,27 +129,34 @@ export const scoreboardSchema = z
   .strictObject({
     date: isoDate,
     generated_at: isoDateTime,
-    rubric_version: z.string().min(1),
-    emails: z.array(emailSchema).min(1),
+    rubric_version: z.string().regex(/^\d+\.\d+(?:-draft)?$/, 'rubric_version looks like 1.0 or 1.0-draft'),
+    panel_size: z.number().int().positive(),
+    posts: z.array(postSchema).min(1),
+    held: z.array(z.strictObject(brandFields)).default([]),
+    not_scored: z
+      .array(z.strictObject({ ...brandFields, permalink: permalinkSchema, reason: z.enum(['daily_cap', 'incomplete_capture']) }))
+      .default([]),
+    not_collected: z.array(z.strictObject(brandFields)).default([]),
   })
   .superRefine((day, ctx) => {
     const seen = new Set<string>();
-    day.emails.forEach((e, i) => {
-      if (seen.has(e.id)) {
-        ctx.addIssue({ code: 'custom', path: ['emails', i, 'id'], message: `Duplicate email id "${e.id}"` });
-      }
-      seen.add(e.id);
+    day.posts.forEach((p, i) => {
+      const issue = (key: string, message: string) => ctx.addIssue({ code: 'custom', path: ['posts', i, key], message });
+      if (seen.has(p.id)) issue('id', `Duplicate post id "${p.id}"`);
+      seen.add(p.id);
+      const prefix = `${day.date}-${p.brand_slug}-`;
+      if (!p.id.startsWith(prefix) || !/^[1-9]\d*$/.test(p.id.slice(prefix.length))) issue('id', `id must be ${prefix}<n>`);
+      if (mtDate(p.posted_at) !== day.date) issue('posted_at', `posted ${mtDate(p.posted_at)} Mountain Time, not ${day.date}`);
     });
   });
 
 export const pageSchema = z.strictObject({
   title: z.string().min(1),
   description: z.string().min(1),
-  rubric_version: z.string().optional(),
-  rubric_date: z.string().optional(),
 });
 
-export type Email = z.infer<typeof emailSchema>;
+export type Post = z.infer<typeof postSchema>;
 export type ScoreboardDay = z.infer<typeof scoreboardSchema>;
 export type Dimensions = z.infer<typeof dimensionsSchema>;
-export type CheckResult = z.infer<typeof checkSchema>['result'];
+export type Check = z.infer<typeof checkSchema>;
+export type PostFormat = z.infer<typeof formatSchema>;
