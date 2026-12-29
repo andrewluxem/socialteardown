@@ -5,6 +5,7 @@ import { z } from 'astro/zod';
 import { INDUSTRY_KEYS } from '../config/industries.ts';
 import { BLOB_HOST } from '../config/blob.ts';
 import { CAPPING_DIMENSIONS, DIMENSION_KEYS, SCORE_MAX, SCORE_MIN } from '../config/rubric.ts';
+import { SEASON_KEYS } from '../config/seasons.ts';
 import { mtDate } from './dates.ts';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -125,6 +126,22 @@ export const postSchema = postBase.superRefine((p, ctx) => {
   }
 });
 
+/**
+ * A post that belongs to a retail season, scored or not. Facts only, no score:
+ * the season pages are open to search engines while scoring is a draft.
+ */
+export const seasonPostSchema = z.strictObject({
+  season: z.enum(SEASON_KEYS),
+  ...brandFields,
+  industry: industrySchema,
+  format: formatSchema,
+  posted_at: isoDateTime,
+  permalink: permalinkSchema,
+  caption_first_line: z.string().max(FIRST_LINE_MAX).regex(/^[^\r\n]*$/, 'one line only'),
+  // The caption's own words, such as "20% off".
+  offer: z.string().min(1).max(60).optional(),
+});
+
 export const scoreboardSchema = z
   .strictObject({
     date: isoDate,
@@ -137,6 +154,7 @@ export const scoreboardSchema = z
       .array(z.strictObject({ ...brandFields, permalink: permalinkSchema, reason: z.enum(['daily_cap', 'incomplete_capture']) }))
       .default([]),
     not_collected: z.array(z.strictObject(brandFields)).default([]),
+    season_posts: z.array(seasonPostSchema).default([]),
   })
   .superRefine((day, ctx) => {
     const seen = new Set<string>();
@@ -148,6 +166,11 @@ export const scoreboardSchema = z
       if (!p.id.startsWith(prefix) || !/^[1-9]\d*$/.test(p.id.slice(prefix.length))) issue('id', `id must be ${prefix}<n>`);
       if (mtDate(p.posted_at) !== day.date) issue('posted_at', `posted ${mtDate(p.posted_at)} Mountain Time, not ${day.date}`);
     });
+    day.season_posts.forEach((p, i) => {
+      if (mtDate(p.posted_at) !== day.date) {
+        ctx.addIssue({ code: 'custom', path: ['season_posts', i, 'posted_at'], message: `posted ${mtDate(p.posted_at)} Mountain Time, not ${day.date}` });
+      }
+    });
   });
 
 export const pageSchema = z.strictObject({
@@ -156,6 +179,7 @@ export const pageSchema = z.strictObject({
 });
 
 export type Post = z.infer<typeof postSchema>;
+export type SeasonPost = z.infer<typeof seasonPostSchema>;
 export type ScoreboardDay = z.infer<typeof scoreboardSchema>;
 export type Dimensions = z.infer<typeof dimensionsSchema>;
 export type Check = z.infer<typeof checkSchema>;

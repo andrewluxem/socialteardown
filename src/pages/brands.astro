@@ -4,13 +4,13 @@ import BoardBanner from '../components/BoardBanner.astro';
 import NoBoards from '../components/NoBoards.astro';
 import { INDUSTRY_KEYS, industryLabel } from '../config/industries';
 import { TOTAL_MAX } from '../config/rubric';
-import { getBoards, groupByBrand, isDraftBoard } from '../lib/boards';
+import { getBoards, groupByBrand } from '../lib/boards';
 import { average, total } from '../lib/scoring';
 
 const brands = groupByBrand(await getBoards());
 const groups = INDUSTRY_KEYS.map((key) => ({ key, brands: brands.filter((b) => b.industry === key) })).filter((g) => g.brands.length > 0);
 ---
-<Base title="Brands" description="Every retail brand with a scored social post, by industry." noindex={isDraftBoard() || brands.length === 0}>
+<Base title="Brands" description="Every retail brand with a scored social post, by industry.">
   <BoardBanner slot="banner" />
   <p class="eyebrow">Brands with a scored post</p>
   <h1 class="display" style="margin-top: 12px;">Brands</h1>

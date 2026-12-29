@@ -2,18 +2,14 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import vercel from '@astrojs/vercel';
-import { RUBRIC_VERSION, isDraftVersion } from './src/config/rubric.ts';
 import { SITE } from './src/config/site.ts';
+import { readBoardFiles } from './src/lib/board-files.ts';
 import { boardSource } from './src/lib/board-source.ts';
+import { isIndexable } from './src/lib/indexing.ts';
 
-// Noindex pages stay out of the sitemap: the utility pages, and every board
-// page (the home page too, once it shows a board) while scoring is a draft.
-const hidden = ['/signups-soon/', '/signed-up/'];
-const boardPages = /^\/(scoreboard|post|brand|brands|methodology)\//;
-const boards = boardSource();
-const draft = isDraftVersion(RUBRIC_VERSION) || boards === 'sample';
-const isHidden = (/** @type {string} */ path) =>
-  hidden.includes(path) || (draft && (boardPages.test(path) || (path === '/' && boards !== 'none')));
+// Noindex pages stay out of the sitemap.
+const source = boardSource();
+const boards = readBoardFiles(source);
 
 export default defineConfig({
   site: SITE.siteUrl,
@@ -32,7 +28,7 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
-      filter: (page) => !isHidden(new URL(page).pathname),
+      filter: (page) => isIndexable(new URL(page).pathname, boards, source),
     }),
   ],
 });

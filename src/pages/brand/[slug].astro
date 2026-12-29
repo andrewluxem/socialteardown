@@ -4,7 +4,7 @@ import BoardBanner from '../../components/BoardBanner.astro';
 import ScoreBadge from '../../components/ScoreBadge.astro';
 import { industryLabel } from '../../config/industries';
 import { DIMENSION_KEYS, DIMENSIONS, SCORE_MAX, TOTAL_MAX } from '../../config/rubric';
-import { getBoards, groupByBrand, isDraftBoard } from '../../lib/boards';
+import { getBoards, groupByBrand } from '../../lib/boards';
 import { formatMedium } from '../../lib/dates';
 import { FORMAT_LABELS, postTitle } from '../../lib/formats';
 import { average, score, total } from '../../lib/scoring';
@@ -28,7 +28,7 @@ const formats = (Object.keys(FORMAT_LABELS) as PostFormat[])
   .map((f) => ({ label: FORMAT_LABELS[f], count: scored.filter((s) => s.post.format === f).length }))
   .filter((f) => f.count > 0);
 ---
-<Base title={brand.brand} description={`How ${brand.brand}'s Instagram posts score on eight dimensions of craft.`} noindex={isDraftBoard()}>
+<Base title={brand.brand} description={`How ${brand.brand}'s Instagram posts score on eight dimensions of craft.`}>
   <BoardBanner slot="banner" />
   <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/brands/">Brands</a></li><li>{industryLabel(brand.industry)}</li></ol></nav>
   <div class="top">

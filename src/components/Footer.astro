@@ -1,6 +1,13 @@
 ---
 import wordmark from '../assets/brand/wordmark-on-light.svg';
+import { SEASONS } from '../config/seasons';
 import { SITE, mailto } from '../config/site';
+import { getBoards } from '../lib/boards';
+import { seasonView } from '../lib/season-stats';
+
+// A season is linked once it has a post to show.
+const boards = await getBoards();
+const seasons = SEASONS.filter((s) => seasonView(s, boards).posts.length > 0);
 ---
 <footer class="site-footer">
   <div class="wrap">
@@ -12,6 +19,8 @@ import { SITE, mailto } from '../config/site';
       </div>
     </div>
     <ul>
+      <li><a href="/instagram-post-checklist/">Post checklist</a></li>
+      {seasons.map((s) => <li><a href={`/${s.slug}/`}>{s.name} posts</a></li>)}
       <li><a href="/methodology/">Methodology</a></li>
       <li><a href="/privacy/">Privacy</a></li>
     </ul>

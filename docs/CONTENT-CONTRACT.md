@@ -57,6 +57,8 @@ not_collected:
 | `not_scored` | Posts left out on purpose. `reason` is `daily_cap` or `incomplete_capture`; the site has the wording |
 | `not_collected` | Brands whose posts could not be read that day |
 
+`season_posts` (optional) lists the day's posts that belong to a retail season, scored or not, for the season's page. Each has `season` (a key in `src/config/seasons.ts`), `brand`, `brand_slug`, `industry`, `format`, `posted_at`, `permalink`, `caption_first_line` and, when the caption names one, `offer` in the caption's own words (up to 60 characters). It never carries a score. A held post is left out until it is released.
+
 `held`, `not_scored` and `not_collected` may be left out when empty. Posts the brand did not write (collabs) are left out of the file.
 
 ## Post
