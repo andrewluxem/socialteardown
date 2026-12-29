@@ -3,13 +3,13 @@ import Base from '../../layouts/Base.astro';
 import BoardBanner from '../../components/BoardBanner.astro';
 import NoBoards from '../../components/NoBoards.astro';
 import { TOTAL_MAX } from '../../config/rubric';
-import { getBoards, isDraftBoard } from '../../lib/boards';
+import { getBoards } from '../../lib/boards';
 import { formatLong } from '../../lib/dates';
 import { average, bestAndWorst, total } from '../../lib/scoring';
 
 const boards = await getBoards();
 ---
-<Base title="All boards" description="Every daily board of retail brands' social posts, newest first." noindex={isDraftBoard() || boards.length === 0}>
+<Base title="All boards" description="Every daily board of retail brands' social posts, newest first.">
   <BoardBanner slot="banner" />
   <p class="eyebrow">Archive</p>
   <h1 class="display" style="margin-top: 12px;">All boards</h1>

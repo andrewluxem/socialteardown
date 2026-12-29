@@ -1,0 +1,130 @@
+---
+// A retail season's posts, at the season's own permanent address.
+import Base from '../layouts/Base.astro';
+import WatchlistCard from '../components/WatchlistCard.astro';
+import { INDUSTRIES } from '../config/industries';
+import { SEASONS } from '../config/seasons';
+import { getBoards } from '../lib/boards';
+import { formatMedium, formatShort, mtDate } from '../lib/dates';
+import { FORMAT_LABELS, postTitle } from '../lib/formats';
+import { seasonView, tally } from '../lib/season-stats';
+
+export function getStaticPaths() {
+  return SEASONS.map((season) => ({ params: { season: season.slug }, props: { season } }));
+}
+const { season } = Astro.props;
+const boards = await getBoards();
+const { edition, posts, brands, firsts, offers } = seasonView(season, boards);
+const images = new Map(boards.flatMap((b) => b.posts).map((p) => [p.permalink, p.thumbnail]));
+const n = posts.length;
+const count = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+const share = (k: number) => `${Math.round((100 * k) / n)}%`;
+const formats = tally(posts.map((p) => p.format));
+const industries = tally(posts.map((p) => p.industry));
+const [topFormat] = formats;
+const through = boards[0]?.date;
+const day = (d: Date) => formatShort(mtDate(d));
+const range = `${formatShort(edition.from)} to ${formatMedium(edition.to)}`;
+---
+<Base
+  title={`${season.name} Instagram posts from retail brands, ${edition.year}`}
+  description={n > 0
+    ? `${count(n, `${season.name} Instagram post`)} from ${count(brands, 'retail brand')} in ${edition.year}: who posted first, the offers they named and the formats they used.`
+    : `Real ${season.name} Instagram posts from retail brands in ${edition.year}, with dates, offers and formats, updated daily.`}
+>
+  <p class="eyebrow">{edition.year} season · {range}</p>
+  <h1 class="display h1">{season.name} Instagram posts from retail brands</h1>
+  {n > 0 ? (
+    <Fragment>
+      <p class="lede intro">
+        {count(brands, 'retail brand has', 'retail brands have')} published {count(n, `${season.name} post`)} on Instagram so far.
+        {' '}{topFormat && `The most common format is the ${FORMAT_LABELS[topFormat[0]].toLowerCase()}, at ${share(topFormat[1])}.`}
+        {' '}{offers.length > 0 ? `${share(offers.length)} name an offer in the caption.` : 'None names an offer in the caption yet.'}
+      </p>
+      <div class="stats section">
+        <p class="stat"><span class="value">{n}</span><span class="label eyebrow">{n === 1 ? 'Post' : 'Posts'}</span></p>
+        <p class="stat"><span class="value">{brands}</span><span class="label eyebrow">{brands === 1 ? 'Brand' : 'Brands'}</span></p>
+        <p class="stat"><span class="value">{offers.length}</span><span class="label eyebrow">With an offer</span></p>
+        <p class="stat"><span class="value">{day(firsts[0]!.posted_at)}</span><span class="label eyebrow">First post</span></p>
+      </div>
+    </Fragment>
+  ) : (
+    <p class="lede intro">No posts yet. From {range}, this page lists each {season.name} post by the retail brands we follow, with its date, format and offer. It updates every morning.</p>
+  )}
+
+  {n > 0 && (
+    <Fragment>
+      <section class="section" aria-labelledby="posts">
+        <div class="section-head">
+          <h2 id="posts" class="display">The posts</h2>
+          {through && <p class="eyebrow">Posts through {formatMedium(through)}</p>}
+        </div>
+        <ul class="grid">
+          {posts.map((p) => {
+            const image = images.get(p.permalink);
+            return (
+              <li class="item">
+                {image && <img src={image} width="400" height="500" loading="lazy" decoding="async" alt={`${season.name} ${FORMAT_LABELS[p.format].toLowerCase()} by ${p.brand} on Instagram`} />}
+                <div class="item-text">
+                  <p class="eyebrow">{day(p.posted_at)} · {FORMAT_LABELS[p.format]}</p>
+                  <h3>{p.brand}</h3>
+                  <p class="line">{postTitle(p)}</p>
+                  {p.offer && <p class="offer">Offer named: <strong>{p.offer}</strong></p>}
+                  <a href={p.permalink} rel="nofollow noopener">See it on Instagram<span class="sr-only">, {p.brand}, {day(p.posted_at)}</span></a>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div class="cols section">
+        <section aria-labelledby="first">
+          <h2 id="first" class="display">Who started first</h2>
+          <table>
+            <thead><tr><th scope="col">Brand</th><th scope="col">First {season.name} post</th></tr></thead>
+            <tbody>{firsts.map((p) => <tr><th scope="row"><a href={p.permalink} rel="nofollow noopener">{p.brand}</a></th><td>{day(p.posted_at)}</td></tr>)}</tbody>
+          </table>
+        </section>
+        <section aria-labelledby="mix">
+          <h2 id="mix" class="display">Formats and industries</h2>
+          <table>
+            <thead><tr><th scope="col">Format</th><th scope="col">Posts</th></tr></thead>
+            <tbody>{formats.map(([f, k]) => <tr><th scope="row">{FORMAT_LABELS[f]}</th><td class="num">{k}</td></tr>)}</tbody>
+          </table>
+          <table>
+            <thead><tr><th scope="col">Industry</th><th scope="col">Posts</th></tr></thead>
+            <tbody>{industries.map(([i, k]) => <tr><th scope="row">{INDUSTRIES[i]}</th><td class="num">{k}</td></tr>)}</tbody>
+          </table>
+        </section>
+      </div>
+    </Fragment>
+  )}
+
+  <div class="with-rail section">
+    <div class="main prose">
+      <h2 id="how">How this list is made</h2>
+      <p>Every night we read the previous day's public Instagram posts from a fixed panel of retail brands{boards[0] && `, ${boards[0].panel_size} at the last count`}. A post is listed when its caption says {season.words}. One that only shows hearts and never says the word is missed. Stories are not included.</p>
+      <p>The offer is quoted from the caption. It may have ended, so check with the brand.</p>
+      <p>Writing your own? Run it through the <a href="/instagram-post-checklist/">Instagram post checklist</a> first.</p>
+      <p>If you represent a brand and want an image removed, see <a href="/methodology/#removal">how removal works</a>.</p>
+    </div>
+    <div class="rail"><WatchlistCard /></div>
+  </div>
+</Base>
+<style>
+  .h1 { margin-top: 12px; max-width: 18ch; }
+  .intro { margin-top: 18px; }
+  .grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+  .item { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--rule); min-width: 0; }
+  .item img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; background: var(--header-bg-2); }
+  .item-text { display: flex; flex-direction: column; flex: 1; gap: 6px; padding: 16px 18px 8px; }
+  .item h3 { font-size: 1.1875rem; line-height: 1.2; }
+  .line, .offer { font-size: var(--text-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+  .item a { display: inline-flex; align-items: center; min-height: var(--touch); margin-top: auto; font-size: var(--text-sm); }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 40px 32px; align-items: start; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--rule); margin-top: 16px; }
+  th, td { text-align: left; padding: 10px 16px; border-top: 1px solid var(--rule-2); font-weight: 400; }
+  thead th { border-top: 0; background: var(--header-bg-2); font-size: var(--text-sm); color: var(--muted); }
+  th:last-child, td:last-child { text-align: right; }
+</style>

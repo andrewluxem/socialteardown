@@ -1,6 +1,8 @@
 // Build-time access to the daily boards.
 import { getCollection } from 'astro:content';
 import { isDraftVersion, RUBRIC_VERSION } from '../config/rubric';
+import { boardSource } from './board-source';
+import { isIndexable } from './indexing';
 import type { Post, ScoreboardDay } from './schemas';
 
 /** Every board, newest first. */
@@ -12,7 +14,12 @@ export async function getBoards(): Promise<ScoreboardDay[]> {
   return entries.map((e) => e.data).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** Board pages stay out of search while the board or the site's rubric is a draft. */
+/** Whether to tell search engines to leave a page out (src/lib/indexing.ts). */
+export async function isNoindex(path: string): Promise<boolean> {
+  return !isIndexable(path, await getBoards(), boardSource());
+}
+
+/** Whether a page says its scores are a draft: the board's rubric or the site's is one. */
 export function isDraftBoard(board?: Pick<ScoreboardDay, 'rubric_version'>): boolean {
   return isDraftVersion(RUBRIC_VERSION) || (board !== undefined && isDraftVersion(board.rubric_version));
 }

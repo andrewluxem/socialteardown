@@ -1,0 +1,121 @@
+---
+// The rubric's checks as a checklist for your own post. Everything runs in the
+// browser: nothing typed or picked here is sent anywhere. Without JavaScript it
+// is a plain list to read or print.
+import Base from '../layouts/Base.astro';
+import WatchlistCard from '../components/WatchlistCard.astro';
+import { CHECK_COUNT, CHECKS } from '../config/checks';
+import { CHECKLIST } from '../config/checklist';
+import { BANDS, DIMENSION_KEYS, DIMENSIONS, RUBRIC_VERSION, TOTAL_MAX, isDraftVersion } from '../config/rubric';
+import { checklistPrompt } from '../lib/checklist-prompt';
+
+const draft = isDraftVersion(RUBRIC_VERSION);
+let number = 0;
+const groups = DIMENSION_KEYS.map((key) => ({
+  key,
+  name: DIMENSIONS[key],
+  checks: CHECKS[key].map((c, i) => ({ ...c, ...CHECKLIST[c.name]!, id: `${key}-${i}`, n: ++number })),
+}));
+const ranges = (['strong', 'solid', 'weak'] as const).map((b) => `${BANDS[b].label} is ${BANDS[b].range}`).join(', ');
+---
+<Base title={`Instagram post checklist: ${CHECK_COUNT} checks before you post`} description={`Score an Instagram post out of ${TOTAL_MAX} before it goes live. ${CHECK_COUNT} pass or fail checks for the image, caption and call to action, plus a prompt for your AI assistant.`}>
+  <p class="eyebrow">Free tool · No signup</p>
+  <h1 class="display h1">Instagram post checklist</h1>
+  <p class="lede intro">{CHECK_COUNT} pass or fail checks to run on a post before it goes live. They are the same ones we use to score retail brands' posts every day. Answer them all to get a score out of {TOTAL_MAX} and the part to fix first.</p>
+  <p class="muted note">Judge what a person sees first: the image, first slide or reel cover, and the caption.{draft && ' The checks are still being tested and may change.'}</p>
+
+  <div class="layout section">
+    <form class="checks" data-checklist aria-label="Checklist">
+      {groups.map((g) => (
+        <section class="group" aria-labelledby={`g-${g.key}`}>
+          <h2 id={`g-${g.key}`} class="display group-name"><span>{g.name}</span><span class="num group-score" data-dimension={g.key} hidden></span></h2>
+          {g.checks.map((c) => (
+            <fieldset data-check={g.key}>
+              <legend><span class="num n">{c.n}</span> {c.ask}</legend>
+              <div class="answers" data-answers hidden>
+                <label><input type="radio" name={c.id} value="pass" /><span>Yes</span></label>
+                <label><input type="radio" name={c.id} value="fail" /><span>No</span></label>
+                {c.skip && <label><input type="radio" name={c.id} value="skip" /><span>{c.skip}</span></label>}
+              </div>
+              <details>
+                <summary>What counts<span class="sr-only">: {c.name}</span></summary>
+                <p><strong>Passes:</strong> {c.passes}</p>
+                <p><strong>Fails:</strong> {c.fails}</p>
+              </details>
+            </fieldset>
+          ))}
+        </section>
+      ))}
+    </form>
+
+    <aside class="result card" data-result hidden aria-label="Your score">
+      <p class="eyebrow">Your score</p>
+      <p class="total num"><span data-total>--</span><small>/{TOTAL_MAX}</small></p>
+      <p data-verdict role="status">Answer all {CHECK_COUNT} checks to see it.</p>
+      <button type="button" class="btn btn--ghost" data-reset>Start over</button>
+    </aside>
+  </div>
+
+  <div class="with-rail section">
+    <div class="main">
+      <section class="prose" aria-labelledby="prompt">
+        <h2 id="prompt">Have an AI assistant check it</h2>
+        <p>Copy this prompt, paste it into the assistant you use, and add your image and caption. Check its answers yourself, since assistants misread small text and invent details.</p>
+      </section>
+      <label class="sr-only" for="prompt-text">Prompt</label>
+      <textarea id="prompt-text" class="prompt" rows="12" readonly set:text={checklistPrompt()} />
+      <p class="copy" data-copy-row hidden><button type="button" class="btn" data-copy>Copy the prompt</button> <span role="status" data-copy-status></span></p>
+
+      <section class="prose section" aria-labelledby="scoring">
+        <h2 id="scoring">How the score works</h2>
+        <p>Each of the eight parts gets 1 to 5 from the share of its checks you pass. All of them is 5, half is 3, none is 1. A check that does not apply is left out. A post with no ask scores 1 on Call to action.</p>
+        <p>{ranges}. A 1 on Trust or Technical hygiene outweighs the total, because a post that misleads or looks broken needs fixing whatever else it does well.</p>
+        <p>A good score means the post is clear and finished. It does not predict likes or sales. The <a href="/methodology/">methodology</a> has the details.</p>
+      </section>
+    </div>
+    <div class="rail"><WatchlistCard /></div>
+  </div>
+</Base>
+<script>
+  import { initChecklist } from '../scripts/checklist';
+  initChecklist();
+</script>
+<style>
+  .h1 { margin-top: 12px; }
+  .intro { margin-top: 18px; }
+  .note { margin-top: 12px; max-width: var(--measure); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 32px; align-items: start; }
+  .checks { display: grid; gap: 32px; min-width: 0; }
+  .group-name { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 1.75rem; margin-bottom: 12px; }
+  .group-score { font-size: 1.125rem; font-weight: 600; }
+  fieldset { margin: 0; min-width: 0; background: var(--surface); border: 1px solid var(--rule); padding: 18px 20px 8px; }
+  fieldset + fieldset { border-top: 0; }
+  legend { float: left; width: 100%; padding: 0; font-size: 1.0625rem; font-weight: 500; }
+  legend + * { clear: both; }
+  .n { color: var(--muted); font-size: var(--text-sm); margin-right: 6px; }
+  .answers { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
+  .answers label { position: relative; display: inline-flex; }
+  .answers input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .answers span { display: inline-flex; align-items: center; min-height: var(--touch); padding: 6px 16px; border: 1px solid var(--muted); font-size: var(--text-sm); }
+  .answers input:hover + span { background: var(--header-bg-2); }
+  .answers input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--on-dark); }
+  .answers input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  details { font-size: var(--text-sm); color: var(--ink-2); }
+  details p { margin-bottom: 8px; max-width: var(--measure); }
+  summary { display: inline-flex; align-items: center; min-height: var(--touch); cursor: pointer; color: var(--muted); text-decoration: underline; text-underline-offset: 0.18em; }
+  .result { position: sticky; top: 16px; }
+  .total { font-size: 3rem; font-weight: 600; line-height: 1.1; }
+  .total small { font-size: 0.45em; color: var(--muted); }
+  .result .btn { margin-top: 16px; }
+  .prompt { display: block; width: 100%; margin-top: 16px; padding: 16px; border: 1px solid var(--muted); background: var(--surface); color: var(--ink); font-family: var(--font-mono); font-size: 0.875rem; line-height: 1.5; resize: vertical; }
+  .copy { margin-top: 12px; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .result { order: 0; top: auto; bottom: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: center; padding: 12px 16px; border-top: 3px solid var(--ink); font-size: var(--text-sm); }
+    .result .eyebrow { display: none; }
+    .result p + p { margin-top: 0; }
+    .total { font-size: 1.75rem; }
+    .result .btn { grid-column: 1 / -1; min-height: 0; margin-top: 4px; padding: 4px 0; border: 0; justify-content: flex-start; text-decoration: underline; }
+  }
+  @media print { .answers, .result, .copy { display: none; } }
+</style>

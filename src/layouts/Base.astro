@@ -11,19 +11,20 @@ import Analytics from '@vercel/analytics/astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { SITE } from '../config/site';
+import { isNoindex } from '../lib/boards';
 import { OG_HEIGHT, OG_WIDTH, ogPath } from '../lib/og';
 
 interface Props {
   title?: string;
   description?: string;
-  noindex?: boolean;
   ogType?: 'website' | 'article';
   /** Site-relative path to a 1200x630 PNG; defaults to the site card. */
   ogImage?: string;
 }
 
-const { title, description = SITE.description, noindex = false, ogType = 'website', ogImage = ogPath.default } = Astro.props;
+const { title, description = SITE.description, ogType = 'website', ogImage = ogPath.default } = Astro.props;
 const fullTitle = title ? `${title} | ${SITE.name}` : `${SITE.name} | ${SITE.tagline}`;
+const noindex = await isNoindex(Astro.url.pathname);
 const canonical = new URL(Astro.url.pathname, SITE.siteUrl);
 const ogImageUrl = new URL(ogImage, SITE.siteUrl);
 ---
@@ -34,7 +35,7 @@ const ogImageUrl = new URL(ogImage, SITE.siteUrl);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />

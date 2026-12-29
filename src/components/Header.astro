@@ -12,6 +12,7 @@ const boardItems: Item[] = [
 ];
 const items: Item[] = [
   ...((await getBoards()).length ? boardItems : []),
+  { href: '/instagram-post-checklist/', label: 'Checklist', match: (p) => p === '/instagram-post-checklist/' },
   { href: '/watchlist/', label: 'Watchlist', match: (p) => p.startsWith('/watchlist/') },
 ];
 const path = Astro.url.pathname;

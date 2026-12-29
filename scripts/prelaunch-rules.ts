@@ -255,6 +255,21 @@ export function checkRobots(robots: string | undefined): Failure[] {
   return [];
 }
 
+/**
+ * The sitemap lists exactly the pages search engines may list. Both sides come
+ * from src/lib/indexing.ts, so a mismatch means a page bypassed it.
+ */
+export function checkSitemap(pages: Page[], sitemap: string | undefined, siteUrl: string): Failure[] {
+  if (sitemap === undefined) return [{ detail: 'sitemap-0.xml is missing from the build' }];
+  const listed = new Set([...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => new URL(m[1]!).pathname));
+  return pages.flatMap((p) => {
+    const path = new URL(p.path.replace(/(^|\/)index\.html$/, '$1'), `${siteUrl}/`).pathname;
+    const open = isIndexable(p.html);
+    if (open === listed.has(path)) return [];
+    return [{ detail: open ? `${path} is open to search but not in the sitemap` : `${path} is noindex but in the sitemap` }];
+  });
+}
+
 export function checkOgImages(pages: Page[], distFiles: Set<string>, siteUrl: string): Failure[] {
   const site = new URL(siteUrl);
   return pages.filter((p) => isIndexable(p.html)).flatMap((p) => {

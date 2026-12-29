@@ -18,6 +18,7 @@ import {
   checkRobots,
   checkScriptHosts,
   checkSignupEndpoint,
+  checkSitemap,
   checkTodos,
   cspFromVercelJson,
   quotedBrackets,
@@ -55,6 +56,7 @@ const boards = (existsSync(boardDir) ? walk(boardDir) : [])
 
 const distPaths = walk(DIST).map((f) => relative(DIST, f));
 const pages: Page[] = distPaths.filter((p) => p.endsWith('.html')).map((p) => ({ path: p, html: readFileSync(join(DIST, p), 'utf8') }));
+const sitemapPath = join(DIST, 'sitemap-0.xml');
 const robotsPath = join(DIST, 'robots.txt');
 const vercelJsonPath = join(ROOT, 'vercel.json');
 const csp = existsSync(vercelJsonPath) ? cspFromVercelJson(readFileSync(vercelJsonPath, 'utf8')) : undefined;
@@ -70,6 +72,7 @@ const rules: [string, Failure[]][] = [
   ['Privacy page is built', checkPrivacyPage(pages)],
   ['PUBLIC_SIGNUP_ENDPOINT set at build time', checkSignupEndpoint(pages)],
   ['robots.txt allows crawling', checkRobots(existsSync(robotsPath) ? readFileSync(robotsPath, 'utf8') : undefined)],
+  ['The sitemap and the robots tags agree', checkSitemap(pages, existsSync(sitemapPath) ? readFileSync(sitemapPath, 'utf8') : undefined, SITE.siteUrl)],
   ['Every indexable page has an og:image that exists in dist/', checkOgImages(pages, new Set(distPaths), SITE.siteUrl)],
   [`Footer shows ${SITE.contactEmail}`, checkFooterContact(pages, SITE.contactEmail)],
 ];

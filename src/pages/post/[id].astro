@@ -7,7 +7,7 @@ import Thumb from '../../components/Thumb.astro';
 import { industryLabel } from '../../config/industries';
 import { BANDS, DIMENSION_KEYS, DIMENSIONS, TOTAL_MAX, rubricLabel } from '../../config/rubric';
 import { SITE, mailto } from '../../config/site';
-import { getBoards, isDraftBoard } from '../../lib/boards';
+import { getBoards } from '../../lib/boards';
 import { formatDateTimeMT, formatLong, formatMedium } from '../../lib/dates';
 import { FORMAT_LABELS, postTitle } from '../../lib/formats';
 import { cappingDimension, lowestDimension, rank, score } from '../../lib/scoring';
@@ -35,7 +35,6 @@ const verdict = cap
   title={`${post.brand}, ${formatMedium(board.date)}: ${s.total}/${TOTAL_MAX}`}
   description={`How ${post.brand}'s ${FORMAT_LABELS[post.format].toLowerCase()} of ${day} scored on eight dimensions: ${s.total} of ${TOTAL_MAX}, ${BANDS[s.band].label}.`}
   ogType="article"
-  noindex={isDraftBoard(board)}
 >
   <BoardBanner slot="banner" board={board} />
   <nav class="breadcrumb" aria-label="Breadcrumb">

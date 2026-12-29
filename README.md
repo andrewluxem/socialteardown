@@ -55,8 +55,17 @@ bands and ranks are worked out at build (`src/lib/scoring.ts`), never stored.
 in `fixtures/scoreboard/` and says so in a strip above the header. Production never shows them
 (`src/lib/board-source.ts`). The first real file switches every build over.
 
-**Draft scoring.** While `RUBRIC_VERSION` in `src/config/rubric.ts` contains `-draft`, every board
-page, the home page included, is labeled draft scoring, noindex and out of the sitemap. Setting it
+**Search.** `src/lib/indexing.ts` decides which pages search engines may list, for the robots tag and
+the sitemap alike. Single posts and single days never are. A brand is once 20 of its posts have
+scores from a final rubric. A season page is once it has 8 posts.
+
+**Free pages.** `/instagram-post-checklist/` turns the rubric's checks into a form scored in the
+browser (`src/config/checklist.ts`, `src/lib/self-score.ts`). `/valentines-day-instagram-posts/` lists
+a season's posts from the boards' `season_posts`; it shows no scores, and seasons are defined in
+`src/config/seasons.ts`.
+
+**Draft scoring.** While `RUBRIC_VERSION` in `src/config/rubric.ts` contains `-draft`, every page
+with scores, the home page included, is labeled draft scoring, noindex and out of the sitemap. Setting it
 to `1.0` ends that for new boards; a board file that says `1.0-draft` keeps its label.
 
 **Thumbnails** load only from the site's Blob store (`src/config/blob.ts`, also in the CSP).

@@ -6,7 +6,6 @@ import PostMiniCard from './PostMiniCard.astro';
 import Scoreboard from './Scoreboard.astro';
 import Base from '../layouts/Base.astro';
 import { TOTAL_MAX } from '../config/rubric';
-import { isDraftBoard } from '../lib/boards';
 import { formatDateTimeMT, formatLong, formatShort } from '../lib/dates';
 import { ogPath } from '../lib/og';
 import { average, bestAndWorst, rank } from '../lib/scoring';
@@ -41,7 +40,6 @@ const unscored = (Object.keys(REASONS) as (keyof typeof REASONS)[])
   title={home ? undefined : `Posts of ${day}`}
   description={`${posts(board.posts.length)} by retail brands on ${day}, each scored out of ${TOTAL_MAX} on a public rubric.`}
   ogImage={ogPath.board(board.date)}
-  noindex={isDraftBoard(board)}
 >
   <BoardBanner slot="banner" board={board} />
   <div class="top">
