@@ -100,8 +100,8 @@ export const CHECKS: Record<DimensionKey, readonly PublicCheck[]> = {
   trust: [
     {
       name: 'Image and caption agree',
-      passes: 'They agree on price, date, product and offer.',
-      fails: 'They contradict each other.',
+      passes: 'No price, date, product or offer in the image contradicts the caption. Showing something the caption does not mention, or not showing something it does, is not a contradiction. Nor is an item that may be one of a set or of a multi-image post.',
+      fails: 'They make claims about the same price, date, product or offer that cannot both be true, such as 30% off in one and 20% off in the other.',
     },
     {
       name: 'Offer terms',
