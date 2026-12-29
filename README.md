@@ -59,6 +59,9 @@ in `fixtures/scoreboard/` and says so in a strip above the header. Production ne
 the sitemap alike. Single posts and single days never are. A brand is once 20 of its posts have
 scores from a final rubric. A season page is once it has 8 posts.
 
+**Build cache.** `npm run build` passes `--force`. Vercel keeps Astro's content cache between builds, and
+without it a new field in `src/lib/schemas.ts` is missing from boards already in the cache.
+
 **Free pages.** `/instagram-post-checklist/` turns the rubric's checks into a form scored in the
 browser (`src/config/checklist.ts`, `src/lib/self-score.ts`). `/valentines-day-instagram-posts/` lists
 a season's posts from the boards' `season_posts`; it shows no scores, and seasons are defined in
